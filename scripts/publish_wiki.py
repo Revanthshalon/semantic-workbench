@@ -4,7 +4,8 @@
 Usage: publish_wiki.py <repo-root> <output-dir>
 
 Page names: README -> Home, docs/X.md -> X, docs/adrs/N-x.md -> ADR-N-x,
-docs/implementation-plan/y.md -> Plan-y. Relative links between pages are
+docs/implementation-plan/y.md -> Plan-y, docs/spec/SPEC-z.md -> Spec-z,
+docs/spec/w.md -> Spec-w. Any other subfolder is flattened with '-'. Relative links between pages are
 rewritten to wiki links; links to anything else go to the repo on `develop`.
 """
 import os
@@ -34,7 +35,10 @@ def page(p):
         return "ADR-" + n[5:]
     if n.startswith("implementation-plan/"):
         return "Plan-" + n[len("implementation-plan/"):]
-    return n
+    if n.startswith("spec/"):
+        name = n[len("spec/"):]
+        return "Spec-" + name.removeprefix("SPEC-")
+    return n.replace("/", "-")
 
 
 pages = {p: page(p) for p in files}
@@ -75,10 +79,12 @@ def section(name, ps):
 
 adrs = [p for p in files if "/adrs/" in p]
 plan = [p for p in files if "implementation-plan" in p]
-rest = [p for p in files if p not in adrs + plan and p != "README.md"]
+spec = [p for p in files if p.startswith("docs/spec/")]
+rest = [p for p in files if p not in adrs + plan + spec and p != "README.md"]
 sidebar = (
     "[Home](Home)\n\n"
     + section("Design and reference", rest)
+    + section("Module specs", spec)
     + section("Decisions (ADRs)", adrs)
     + section("Implementation plan", plan)
 )

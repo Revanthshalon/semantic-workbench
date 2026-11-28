@@ -26,11 +26,9 @@ test: ## Run the test suite (rust-test)
 	cargo test --workspace --all-features --locked
 
 deny: ## Dependency audit (rust-deny); needs cargo-deny
-	@command -v cargo-deny >/dev/null || { echo "install it: cargo install cargo-deny --locked"; exit 1; }
 	cargo deny check
 
 coverage: ## Coverage report in target/coverage/ (rust-coverage); needs cargo-tarpaulin
-	@command -v cargo-tarpaulin >/dev/null || { echo "install it: cargo install cargo-tarpaulin --locked"; exit 1; }
 	cargo tarpaulin --config tarpaulin.ci.toml --locked
 
 wiki: ## Render the wiki pages into target/wiki to preview them

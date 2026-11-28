@@ -4,9 +4,10 @@
 Usage: publish_wiki.py <repo-root> <output-dir>
 
 Page names: README -> Home, docs/X.md -> X, docs/adrs/N-x.md -> ADR-N-x,
-docs/implementation-plan/y.md -> Plan-y, docs/spec/SPEC-z.md -> Spec-z,
-docs/spec/w.md -> Spec-w. Any other subfolder is flattened with '-'. Relative links between pages are
-rewritten to wiki links; links to anything else go to the repo on `develop`.
+docs/implementation-plan/y.md -> Plan-y, docs/spec/m/README.md -> Spec-m,
+docs/spec/m/f.md -> Spec-m-f, docs/spec/w.md -> Spec-w. Any other subfolder
+is flattened with '-'. Relative links between pages are rewritten to wiki
+links; links to anything else go to the repo on `develop`.
 """
 import os
 import posixpath
@@ -36,8 +37,8 @@ def page(p):
     if n.startswith("implementation-plan/"):
         return "Plan-" + n[len("implementation-plan/"):]
     if n.startswith("spec/"):
-        name = n[len("spec/"):]
-        return "Spec-" + name.removeprefix("SPEC-")
+        name = n[len("spec/"):].removeprefix("SPEC-").removesuffix("/README")
+        return "Spec-" + name.replace("/", "-")
     return n.replace("/", "-")
 
 

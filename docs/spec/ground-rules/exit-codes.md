@@ -1,6 +1,6 @@
 # Feature: Exit codes
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X3`
 Depends on: none

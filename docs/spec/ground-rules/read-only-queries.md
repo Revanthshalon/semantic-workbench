@@ -1,6 +1,6 @@
 # Feature: Read-only queries
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X1`
 Depends on: none

@@ -1,6 +1,6 @@
 # Feature: No network, supported platforms
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X7`, `X8`
 Depends on: none

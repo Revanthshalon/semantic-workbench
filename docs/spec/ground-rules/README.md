@@ -1,6 +1,6 @@
 # Module: Ground rules: R1
 
-Status: draft
+Status: approved
 Module id: `ground-rules`
 Capabilities: `X1` to `X8`, `X10`
 Depends on: none

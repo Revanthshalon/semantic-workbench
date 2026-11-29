@@ -1,6 +1,6 @@
 # Feature: Output streams
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X2`
 Depends on: none

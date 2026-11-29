@@ -1,6 +1,6 @@
 # Feature: File selection and failures
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X4`, `X10`
 Depends on: none

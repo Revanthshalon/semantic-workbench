@@ -1,6 +1,6 @@
 # Feature: One index at a time
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X5`
 Depends on: none

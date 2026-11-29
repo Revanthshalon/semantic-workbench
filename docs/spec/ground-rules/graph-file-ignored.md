@@ -1,6 +1,6 @@
 # Feature: Graph file ignored
 
-Status: draft
+Status: approved
 Module: [`ground-rules`](./README.md)
 Capabilities: `X6`
 Depends on: none

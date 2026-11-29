@@ -37,12 +37,13 @@ pub fn check_entries(config: &Config, existing: &BTreeSet<(ProjectId, RelPath)>)
 | WP2 | Each configured project gives one `Project` node: `Declared`, in the `Workspace` scope, with its id as name and qualified name, and the configured `language` as its data | Indexer |
 | WP3 | Each configured binary gives one `Binary` node through `Node::binary`, in its project's scope, with its name as name and qualified name, and the data of [WB8](./binary-frameworks.md#rules) | Indexer |
 | WP4 | Each distinct entry of a project gives one `File` node: `Parsed` from the entry, with the whole span of its text ([WC11](./compose-files.md#rules)) and `ParsedFrom::Source` of the language its extension shows, in the project's scope, with the last segment of the path as name, the path as qualified name, ordinal `0`, and no doc | Indexer |
-| WP5 | Each such `File` node has a file record (see the owner decision under Open questions): its project and path, the `ContentHash` of its bytes, its size and modification time, the language its extension shows, and status `GrammarUnavailable`. `code-indexing` replaces the node and the record when it parses the file | Indexer |
+| WP5 | Each such `File` node has a file record in `WorkspaceLayer::files` ([workspace-layer in storage](../storage/workspace-layer.md)), one per entry, five for Acme: its project and path, the `ContentHash` of its bytes, its size and modification time, the language its extension shows, and status `GrammarUnavailable` until `code-indexing` parses the file. `code-indexing` then replaces the node and the record; its record replaces the Python ones | Indexer |
+| WP7 | An entry `File` node belongs to the workspace layer: a rebuild deletes the ones no binary names any more | Indexer |
 | WP6 | Each binary gives one `EntryPoint` edge from the binary to its entry's `File` node, with `Declared` | Indexer |
 | CF17 | No `exclude` pattern of a project matches one of its binaries' `entry`. A pattern is a glob relative to the project, where `**` matches any number of folders, matched as [file-walk](../code-indexing/file-walk.md) matches it. One that matches gives a `ConfigProblem` with `ConfigRule::Cf17` | Indexer |
 | CF19 | Every binary's `entry` file exists. One that does not gives a `ConfigProblem` with `ConfigRule::Cf19` | Indexer |
 
-CF17 and CF19 are the configuration guide's rules 17 and 19, checked here because they need the files on disk. The tests of WP1 to WP6 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E9](../graph-model/graph-validation.md#edge-rules) and [F1](../graph-model/file-records.md#rules) hold for what this feature gives.
+CF17 and CF19 are the configuration guide's rules 17 and 19, checked here because they need the files on disk. The tests of WP1 to WP7 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E9](../graph-model/graph-validation.md#edge-rules) and [F1](../graph-model/file-records.md#rules) hold for what this feature gives.
 
 ## Behaviour
 
@@ -79,6 +80,7 @@ Each has a record with `GrammarUnavailable`. `main.ts` is 155 bytes with the con
 | `rule_wp4_entry_files_get_a_node` | Unit | The five `File` nodes of the Acme table, with their spans and ids |
 | `rule_wp5_entry_files_get_a_grammar_unavailable_record` | Unit | Five records with `GrammarUnavailable`; `main.ts` has size 155 and the content hash above |
 | `rule_wp6_entry_point_edges` | Unit | Five `EntryPoint` edges, each `Declared`, each to a `File` of the binary's project |
+| `rule_wp7_unnamed_entry_file_is_deleted_on_rebuild` | Store | After a rebuild where a binary has left the configuration, its entry `File` node and record are gone |
 | `rule_cf17_excluded_entry` | Unit | One problem, `ConfigRule::Cf17` |
 | `rule_cf19_missing_entry` | Unit | One problem, `ConfigRule::Cf19` |
 
@@ -95,4 +97,3 @@ Each has a record with `GrammarUnavailable`. `main.ts` is 155 bytes with the con
 |---|---|
 | The language of an entry whose extension is neither `.py` nor `.ts`, such as `.pyw`, `.js` or none | WP4, WP5 |
 | The `field` and `message` of the `CF17` and `CF19` problems | CF17, CF19 |
-| Owner decision: how many entry file records the workspace layer writes. This spec gives all five, because F1 needs a record for every `File` node. The reference output `examples/acme-shop/out/workspace.json` holds one, for `main.ts` only, and leaves the Python ones to stage 1. Linked to it: who writes the records, since `WorkspaceLayer` has no `files` field; and whether an entry `File` node is a workspace node or a code node, which decides what deletes it when its binary leaves the configuration (WX7 against [workspace-layer in storage](../storage/workspace-layer.md)) | WP4, WP5, `rule_wp5_entry_files_get_a_grammar_unavailable_record`, WX7 |

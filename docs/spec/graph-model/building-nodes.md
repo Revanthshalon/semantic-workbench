@@ -45,6 +45,9 @@ impl Node {
     pub fn binary(input: BinaryNode, project_language: Language) -> Result<Self, DomainError>;
     /// The root node: qualified name `workspace`, display name `folder`.
     pub fn workspace(folder: Name) -> Self;
+    /// For stores reading rows back. Keeps the stored id (skips N2 and N5) and skips N9
+    /// (no language is stored). Still checks N3, N4 and N10.
+    pub fn restore(id: NodeId, kind: NodeKind, name: Name, qualified_name: QualifiedName, scope: Scope, origin: Origin) -> Result<Self, DomainError>;
 
     pub fn id(&self) -> NodeId;
     pub fn kind(&self) -> &NodeKind;
@@ -67,11 +70,11 @@ The constructors check rules owned by other features:
 | Rule | Owned by | Checked by |
 |---|---|---|
 | [N1](./names-and-paths.md#rules) | names-and-paths | The types of `name` and `qualified_name` |
-| [N2](./node-identity.md#rules), [N5](./node-identity.md#rules) | node-identity | Every constructor, which computes the id |
-| [N3](./scope-and-origin.md#rules), [N4](./scope-and-origin.md#rules) | scope-and-origin | `Node::parsed`, `Node::declared` |
+| [N2](./node-identity.md#rules), [N5](./node-identity.md#rules) | node-identity | Every constructor but `Node::restore`, which computes the id |
+| [N3](./scope-and-origin.md#rules), [N4](./scope-and-origin.md#rules) | scope-and-origin | `Node::parsed`, `Node::declared`, `Node::restore` |
 | [N8](./node-kinds.md#rules) | node-kinds | The type of `kind` |
 | [N9](./node-data.md#rules) | node-data | `Node::parsed`, from `ParsedFrom::Source`, and `Node::binary`, from `project_language` |
-| [N10](./node-data.md#rules) | node-data | `Node::parsed`, `Node::declared` |
+| [N10](./node-data.md#rules) | node-data | `Node::parsed`, `Node::declared`, `Node::restore` |
 
 ## Behaviour
 
@@ -79,6 +82,7 @@ The constructors check rules owned by other features:
 - `Node::declared` builds a node that exists because the configuration says so. Its origin is `Declared` and its ordinal is `0`. It refuses `NodeKind::Binary`, whose framework could then not be checked against its project's language.
 - `Node::binary` builds a `Binary` node. Its scope is `Project(project)`, its qualified name is the binary's name, and its origin is `Declared`. It checks the framework in `data` against `project_language`, and does not store the language.
 - `Node::workspace` builds the root. Its qualified name is always `workspace` and its display name is the folder name, so its id is `cf04ba99fe901113` whatever the folder is called. It cannot fail.
+- `Node::restore` is for stores only. It keeps the `id` it is given, and does not compute or check it against the fields (N2, N5 skipped). It does not check a `Binary`'s framework or a code kind's language (N9 skipped), since a store holds no language. It still checks N3, N4 and N10, and it accepts a `Binary`. A store keeps no ordinal column.
 - A rule broken by the input gives `DomainError::Rule` naming that rule. For example, `Node::declared` with a `Service` in a `Project` scope gives `Rule { rule: N3, .. }`.
 
 ## Errors
@@ -86,13 +90,15 @@ The constructors check rules owned by other features:
 | Condition | Error or code | Exit code |
 |---|---|---|
 | `Node::declared` given `NodeKind::Binary` | `DomainError::Rule`, whose message names `Node::binary` | `n/a` |
-| An input that breaks N3, N4, N9 or N10 | `DomainError::Rule { rule, message }` with that rule, as listed in the owning feature | `n/a` |
+| An input that breaks N3, N4, N9 or N10 (`Node::restore` checks N3, N4 and N10 only) | `DomainError::Rule { rule, message }` with that rule, as listed in the owning feature | `n/a` |
 
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `declared_refuses_binary` | Unit | `Node::declared` with `NodeKind::Binary` is refused, naming `Node::binary` in the message |
+| `restore_keeps_the_stored_id` | Unit | `Node::restore` with an `id` that differs from the one `Node::parsed` computes for the same fields returns a node whose `id()` is the id given |
+| `restore_still_checks_n3` | Unit | `Node::restore` of a `Service` in a `Project` scope is refused with `Rule { rule: N3, .. }` |
 
 The tests of the rules these constructors check are in the features that own the rules: [node-identity](./node-identity.md#success-criteria), [scope-and-origin](./scope-and-origin.md#success-criteria) and [node-data](./node-data.md#success-criteria).
 

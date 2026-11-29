@@ -33,7 +33,7 @@ FastAPI calls providers for a route through `Depends` and `Security`, and throug
 | Id | Rule | Enforced |
 |---|---|---|
 | FA10 | A parameter whose default is `Depends(x)` or `Security(x)`, or whose annotation is `Annotated[T, Depends(x)]` or `Annotated[T, Security(x)]`, gives an `Injects` reference from its callable to `x`, at `x`'s site. This holds in any function, so a chain of providers is followed | Indexer |
-| FA11 | Each `Depends(x)` or `Security(x)` in a `dependencies=` list gives an `Injects` reference to `x`: from the route on a route decorator, from the router on `APIRouter(...)`, from the app on `FastAPI(...)` | Indexer |
+| FA11 | Each `Depends(x)` or `Security(x)` in a `dependencies=` list gives an `Injects` reference to `x`: from the route on a route decorator, from the router on `APIRouter(...)`, from the app on `FastAPI(...)`. The app is a `Variable` with role `App`, which [E11](../graph-model/edge-kinds.md) allows as the source of `Injects`, as it does a `Router` | Indexer |
 | FA12 | Each `Depends(x)` in the `dependencies=` of `include_router(...)` gives an `Injects` reference from the app to `x` whose site is that of the call's `Mounts` reference ([FA7](./fastapi-routes.md)). It applies only to the routes reached through that mount ([RP7](./route-paths.md)) | Indexer |
 | FA13 | A handler parameter gets `source` `Path`, `Query`, `Header`, `Cookie`, `Body`, `Form` or `File` when its default or `Annotated` metadata is `Path()`, `Query()`, `Header()`, `Cookie()`, `Body()`, `Form()` or `File()`, and `Path` when its name is a `{name}` of the route's path. Otherwise `source` is empty | Indexer |
 | FA14 | A function decorated `@<app>.middleware(...)` gets role `Middleware`; `@<app>.exception_handler(E)` gets role `ExceptionHandler` and a `References` reference to `E`; `@<app>.on_event("startup")` or `("shutdown")` gets role `LifecycleHook` | Indexer |
@@ -59,6 +59,7 @@ None.
 | `rule_fa10_provider_chain` | Unit | A provider with its own `Depends(other)` gives `Injects` from the provider to `other` |
 | `rule_fa11_route_dependencies` | Unit | `dependencies=[Depends(audit)]` on a route decorator gives `Injects` from the route |
 | `rule_fa11_router_dependencies` | Unit | `APIRouter(dependencies=[Depends(auth)])` gives `Injects` from the router |
+| `rule_fa11_app_dependencies` | Unit | `FastAPI(dependencies=[Depends(auth)])` gives `Injects` from the app |
 | `rule_fa12_include_router_dependencies_share_the_mount_site` | Unit | The `Injects` from `app` to `rate_limit` has the site of the `Mounts` edge |
 | `rule_fa13_path_parameter_source` | Unit | `invoice_id` in `GET /{invoice_id}` has `source == Path` |
 | `rule_fa13_query_source` | Unit | `q: str = Query(None)` has `source == Query` |
@@ -80,5 +81,4 @@ None.
 
 | Question | Blocks |
 |---|---|
-| python-parsing.md says the `Injects` of `FastAPI(dependencies=...)` starts at the app, but [E11](../graph-model/edge-kinds.md) allows `Injects` from a `Variable` with role `Router` only, not `App`. Either E11 or this rule must change. Owner decision; reviewer's recommendation: amend E11 in graph-model to allow `Injects` from a `Variable` with role `App` or `Router` | `rule_fa11_*` for apps, FA12, and the Acme graph if it gains such an edge |
 | Is `fastapi.Depends` recognised by its import, or by the last name `Depends` alone? The reference output uses the last name | FA10 |

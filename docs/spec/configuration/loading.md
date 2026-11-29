@@ -29,6 +29,8 @@ None.
 
 **No file.** A workspace root whose `.workbench/` holds no `config.yml`, such as a folder where `init` was stopped early, gives `ConfigError::Missing` naming `<root>/.workbench/config.yml`.
 
+**An unreadable file.** A `config.yml` that exists but cannot be read, for lack of permission or because it is not UTF-8, gives `ConfigError::Unreadable` naming the path and the reason.
+
 **A syntax error.** A file with `projcts:` gives `ConfigError::Syntax` ([CF1](./raw-configuration.md#rules)).
 
 **Broken rules.** A file breaking two rules gives `ConfigError::Invalid` with both problems ([CF24](./validated-model.md#rules)).
@@ -40,6 +42,7 @@ None.
 | Condition | Error or code | Exit code |
 |---|---|---|
 | `.workbench/config.yml` does not exist | `ConfigError::Missing { path }`, naming the path | `1` |
+| `.workbench/config.yml` exists and cannot be read (permissions, not UTF-8) | `ConfigError::Unreadable { path, reason }` | `1` |
 | The file is not valid YAML or not of the format's shape | `ConfigError::Syntax(SyntaxError)` | `1` |
 | One rule or more is broken | `ConfigError::Invalid(Vec<ConfigProblem>)` | `1` |
 
@@ -49,6 +52,7 @@ None.
 |---|---|---|
 | `load_reads_the_file_under_dot_workbench` | Unit | A temporary folder holding the Acme configuration at `.workbench/config.yml` loads four projects |
 | `missing_file_is_an_error` | Unit | A temporary folder with an empty `.workbench/` gives `ConfigError::Missing` whose `path` is `<root>/.workbench/config.yml` |
+| `unreadable_file_is_an_error` | Unit | A `config.yml` holding bytes that are not UTF-8 gives `ConfigError::Unreadable` whose `path` is `<root>/.workbench/config.yml` |
 | `syntax_error_comes_back_as_syntax` | Unit | A file holding `projcts:` gives `ConfigError::Syntax` |
 | `broken_rules_come_back_as_invalid` | Unit | A file with `version: 2` and no project gives `ConfigError::Invalid` with two problems, `Cf2` and `Cf3` |
 
@@ -61,6 +65,4 @@ None.
 
 ## Open questions
 
-| Question | Blocks |
-|---|---|
-| **Blocks coding.** A `config.yml` that exists but cannot be read, for lack of permission or because it is not UTF-8: which `ConfigError` is it? See [config-errors](./config-errors.md#open-questions) | loading |
+None.

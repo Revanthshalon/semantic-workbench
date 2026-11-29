@@ -101,4 +101,3 @@ None. A reserved section of the wrong shape is a `SyntaxError` of [raw-configura
 | The text of each notice | reserved-sections, manage-output |
 | Is `api_key_env` on a provider other than `claude` a problem, and under which rule? The source says "`claude` only" without a rule | reserved-sections |
 | Are the keys of `lsp.<language>` limited to `python` and `typescript`? | reserved-sections |
-| An out-of-list value or a malformed path in `semantic.llm.provider`: the owner decision in [validated-model](./validated-model.md#open-questions) | validated-model |

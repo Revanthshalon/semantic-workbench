@@ -34,7 +34,7 @@ pub fn footer(freshness: &Freshness, truncated: Option<&str>) -> String;
 
 | Id | Rule | Enforced |
 |---|---|---|
-| CL10 | Every read renderer ends its text with `footer`. The footer says when the graph was indexed. When `changed_files` is above `0` it gives the count and names `workbench index`. When a project moved to another commit it names the project. When `truncated` is `Some`, it prints that text | Command |
+| CL10 | Every read renderer ends its text with `footer`. The footer says when the graph was indexed. When `changed_files` or `new_files` is above `0` it gives the counts and names `workbench index`. When `truncated` is `Some`, it prints that text | Command |
 | CL11 | A location is printed as `<scope>:<qualified name>`, two spaces, then `<path>:<line>`, such as `shared-api:shared_api.models.Invoice  src/shared_api/models.py:3` | Command |
 | CL12 | Source is printed one line of the file per line, each with its line number in front, numbered from the block's `start_line` | Command |
 | CL13 | A source block whose state is `ChangedSinceIndex` has a heading that says the file changed since the last index. A block whose state is `Missing` says the file is missing and prints no lines | Command |
@@ -94,7 +94,7 @@ None. A renderer cannot fail; errors are mapped in [wiring](./wiring.md).
 | Test | Level | Asserts |
 |---|---|---|
 | `footer_names_changed_files_and_says_to_index` | Unit | With `changed_files == 3`: the footer holds `3` and `workbench index` (CL10) |
-| `footer_names_a_moved_project` | Unit | With one `MovedProject` for `billing-api`: the footer holds `billing-api` (CL10) |
+| `footer_names_new_files_and_says_to_index` | Unit | With `new_files == 2` and `changed_files == 0`: the footer holds `2` and `workbench index` (CL10) |
 | `footer_shows_what_was_left_out` | Unit | With `truncated == Some("12 more callers")`: the footer holds `12 more callers` (CL10) |
 | `every_read_renderer_ends_with_the_footer` | Unit | For each renderer, the text ends with `footer(...)` of its answer (CL10) |
 | `location_line_has_scope_name_path_and_line` | Unit | `shared-api:shared_api.models.Invoice  src/shared_api/models.py:3` (CL11) |
@@ -120,7 +120,7 @@ None.
 
 | Question | Blocks |
 |---|---|
-| The exact text of the footer: the wording around `indexed_at`, the changed-files sentence, the moved-project line, and where `truncated` goes | Exact-output tests of CL10 |
+| The exact text of the footer: the wording around `indexed_at`, the changed-files and new-files sentences, and where `truncated` goes | Exact-output tests of CL10 |
 | How a location with no path (a declared node, such as a `Project` or a `Topic`) or no line is printed | CL11 |
 | The width and separator of the line-number column in source | CL12 |
 | The exact heading text of a `ChangedSinceIndex` and a `Missing` source block | CL13 |

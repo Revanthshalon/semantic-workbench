@@ -113,5 +113,4 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | Question | Blocks |
 |---|---|
 | The exact form `module:attribute` must have: which characters each side may hold, and whether `module` must be a dotted Python name | binaries-and-frameworks |
-| An out-of-list value or a malformed path in `framework`, such as `flask`, or a malformed `entry`: the owner decision in [validated-model](./validated-model.md#open-questions) | validated-model |
 | Is an empty binary `name` refused, and under which rule? | binaries-and-frameworks |

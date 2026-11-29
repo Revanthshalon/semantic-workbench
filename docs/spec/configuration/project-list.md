@@ -157,6 +157,5 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 |---|---|
 | CF4 between a relative and an absolute path, such as `../billing-api` and `/srv/acme/billing-api`: `validate` has no workspace root, so it cannot tell whether they are the same folder | project-list |
 | Does CF4's letter-case comparison hold on Linux too, where `Billing` and `billing` are two folders? The source decides macOS only, and CF4 follows it | project-list |
-| An out-of-list value or a malformed path in `language`, `dependency_manager`, a `RelPath` field such as `exclude` or `entry`, or a path such as `a/../b`: the owner decision in [validated-model](./validated-model.md#open-questions) | validated-model |
 | Is an `exclude` pattern that is not a valid glob a problem when the configuration is read, and under which rule? | project-list |
 | Has an `import_names` entry a required form, such as a Python dotted name? Does a name repeated within one project break CF8? | project-list, cross-references |

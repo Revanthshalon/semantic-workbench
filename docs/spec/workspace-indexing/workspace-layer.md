@@ -46,7 +46,7 @@ pub enum LayerError {
 pub fn build_workspace_layer(input: LayerInput<'_>) -> Result<WorkspaceLayer, LayerError>;
 ```
 
-`WorkspaceLayer` is the store's type ([workspace-layer in storage](../storage/workspace-layer.md)): `{ nodes, edges, warnings, checkouts }`, and `files` for the entry file records (see Open questions). `fixtures::acme_workspace_layer()` is defined in [graph-validation](../graph-model/graph-validation.md).
+`WorkspaceLayer` is the store's type ([workspace-layer in storage](../storage/workspace-layer.md)): `{ nodes, edges, warnings, checkouts }`, and `files: Vec<FileRecord>` for the entry file records ([WP5](./projects-and-binaries.md#rules)). `fixtures::acme_workspace_layer()` is defined in [graph-validation](../graph-model/graph-validation.md).
 
 ## Rules
 
@@ -114,6 +114,5 @@ One warning: `StackNamedAfterFolder` about Stack `billing-api` ([WS6](./stacks.m
 
 | Question | Blocks |
 |---|---|
-| Does `WorkspaceLayer` gain `files: Vec<FileRecord>` for the entry file records? | `acme_layer_equals_the_fixture`, the write in [index-workspace-layer](./index-workspace-layer.md) |
 | The order of nodes, edges and records in the layer, beyond being the same for equal inputs | WY1 |
 | The resolver order of WY2 and the warning order of WY6 were decided by the drafter. Confirm them, or set another order | WY2, WY6 |

@@ -37,7 +37,7 @@ pub(crate) async fn seed<S: GraphStore>(store: &S, graph: &Graph) -> Result<(), 
 
 `seed` calls, on one writer from `begin_index(false)`:
 
-1. `rebuild_workspace_layer` with the graph's workspace nodes, the edges that start at a workspace node and are not stage 2 edges, its warnings and its checkouts.
+1. `rebuild_workspace_layer` with the graph's workspace nodes, the edges that start at a workspace node and are not stage 2 edges, its warnings, its checkouts, and the file records of its entry `File` nodes ([ST43](./workspace-layer.md#rules)).
 2. `replace_file` once for each file record, with the code nodes whose scope is `Project` of the record's project and whose origin's path is the record's path, the edges that start at those nodes and are not stage 2 edges, and the references, call sites, bindings and returns held by those nodes. In both fixtures every code node lies in a file that has a record.
 3. `replace_analysis` with the stage 2 edges and records of the graph, the ids of the references whose `flow_resolved` is true, and no warnings.
 4. `commit`.

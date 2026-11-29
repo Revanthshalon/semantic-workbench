@@ -81,7 +81,7 @@ The edge's `id` column is the store's own row number. It is not part of the doma
 | Id | Rule | Enforced |
 |---|---|---|
 | ST22 | A row is read by its kind first: `kind` is read into a `NodeKindName` or `EdgeKindName`, then the variant is built with its data from that kind's columns only. `framework` `none` is `Framework::NoFramework`; `app` is read only into `Framework::Fastapi`; `note` is read only into `Provenance::Declared`; a `NULL` `commit_id` is no `Head` | Indexer |
-| ST23 | Every value read back is built through its constructor or `restore`: nodes with `Node::restore` once graph-model adds it (see Open questions), `Edge::restore`, `UnresolvedReference::restore`, `Warning::new`, `CallSite::new`, `Candidates::new`, and the `parse` of each newtype. A row that does not build is an error, never skipped | Indexer |
+| ST23 | Every value read back is built through its constructor or `restore`: nodes with `Node::restore` ([building-nodes](../graph-model/building-nodes.md)), `Edge::restore`, `UnresolvedReference::restore`, `Warning::new`, `CallSite::new`, `Candidates::new`, and the `parse` of each newtype. A row that does not build is an error, never skipped | Indexer |
 | ST24 | A value written and read back is equal to the value written, for every node with its data, edge, file record, reference, call site, binding, return, stage 2 record, warning and checkout | Indexer |
 
 ## Behaviour
@@ -126,5 +126,4 @@ None.
 
 | Question | Blocks |
 |---|---|
-| A node cannot be rebuilt with its stored id through the constructors. `Node::parsed` computes the id from the ordinal, which `nodes` does not keep, and needs a `ParsedFrom` (the file's language) that code rows do not hold; `Node::binary` needs the project's language. Recommended, for the owner to decide: graph-model adds `Node::restore(id: NodeId, kind: NodeKind, name: Name, qualified_name: QualifiedName, scope: Scope, origin: Origin) -> Result<Self, DomainError>`, used only by stores. It keeps the stored id, skips N2, N5 and N9, and checks N3, N4 and N10. Not an ordinal column: graph-model.md rejects storing the ordinal | ST23 for nodes, `round_trip_of_acme`, every read of a node |
 | Which variant `role` `fixture` sits on (a function, per python-parsing), and whether the store checks it, is not set by storage-model.md's table, which omits `fixture` | The `role` row of the `nodes` table |

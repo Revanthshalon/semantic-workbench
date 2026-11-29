@@ -32,7 +32,7 @@ The top level of every document:
 ```json
 {
   "result": { },
-  "freshness": { "indexed_at": "…", "changed_files": 0, "moved_projects": [] },
+  "freshness": { "indexed_at": "…", "changed_files": 0, "new_files": 0 },
   "truncated": null
 }
 ```

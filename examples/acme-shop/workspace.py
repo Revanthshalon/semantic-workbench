@@ -133,10 +133,11 @@ for pid, bname, entry, data in BINARIES:
     F[(pid, entry)] = add_node("file", entry.rsplit("/", 1)[-1], entry, "project", pid,
                                parsed(entry, whole_span(raw.decode())), {"doc": None})
     contains(P[pid], F[(pid, entry)], "tree_sitter")
-    if entry.endswith(".ts"):
-        files.append({"project": pid, "path": entry, "content_hash": content_hash(raw),
-                      "size": len(raw), "mtime": MTIME_NS, "language": "typescript",
-                      "status": {"type": "grammar_unavailable"}})
+    # Every entry file gets a record. Code indexing replaces the Python ones with its parsed records.
+    lang = "typescript" if entry.endswith(".ts") else "python"
+    files.append({"project": pid, "path": entry, "content_hash": content_hash(raw),
+                  "size": len(raw), "mtime": MTIME_NS, "language": lang,
+                  "status": {"type": "grammar_unavailable"}})
 
 # Stacks
 INFRA_F = "docker-compose.yml"

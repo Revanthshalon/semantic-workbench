@@ -112,7 +112,7 @@ None.
 | The exact sentence of `check` on success around `4 projects, 1 shared stack`, and how a project-owned stack is counted | Exact-output test of CL23 |
 | The exact wording and layout of the `index` summary | Exact-output test of CL24 |
 | Where the per-project branch and commit lines go in `status`, under which label, and how a project with no branch (detached) or no commit is shown | CL25 layout, `status_shows_a_branch_per_project` |
-| How `status` shows moved projects and failed files, and what the `Changed` line says when nothing changed | CL25 |
+| How `status` shows new files and failed files, and what the `Changed` line says when nothing changed | CL25 |
 | Whether `Workspace` abbreviates the home folder to `~`, as the sample does | CL25 |
 | Whether `Indexed` is in local time or UTC, and its exact format (the sample shows `YYYY-MM-DD HH:MM`) | CL25 |
 | How a warning's subject is printed. `Warning.subject` is `Option<NodeId>`, and the sample shows a project id (`ledger-api`) for a warning about a network. Options: [wiring](./wiring.md) looks up the subject node before rendering and prints its scope name, or its `<scope>:<qualified name>`; or [queries/status](../queries/status.md) returns the subject as a `Location`. And what a warning with no subject prints | CL26, `status_prints_warnings_as_subject_and_message` |

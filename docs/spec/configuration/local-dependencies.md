@@ -94,5 +94,4 @@ None. The errors of a dependency's project are those of [CF6](./cross-references
 
 | Question | Blocks |
 |---|---|
-| An out-of-list value or a malformed path in `scope`, such as `runtime` before `C11`: the owner decision in [validated-model](./validated-model.md#open-questions) | validated-model |
 | Two `local` entries naming the same project in one project: is that a problem, and of which rule? | local-dependencies |

@@ -22,6 +22,7 @@ pub fn clamp(value: Option<u32>, default: u32, min: u32, max: u32) -> u32;
 | `callers`, `callees` | `depth` | 1 | 1 to 10 |
 | `neighbors` | `depth` | 1 | 1 to 10 |
 | `impact` | `depth`, the code part only | 2 | 1 to 10 |
+| `file` (`node --file`) | `offset`, a 1-based line number | 1 | 1 and up |
 | `file` (`node --file`) | `limit`, in lines | 2,000 | 1 to 2,000 |
 | `explore` | `max_files` | 8 | 1 to 20 |
 | `explore` | characters of source in all | 24,000 | fixed |
@@ -36,6 +37,7 @@ The `explore` budgets are those of the reference tool for a large project.
 |---|---|---|
 | QY10 | A value outside its range is brought to the nearest end of the range, not refused. A value left out takes its default | Command |
 | QY11 | Each option has the default and range of the table above. A fixed budget cannot be changed by the caller | Command |
+| QY56 | `offset` of `file` is a 1-based line number: line `1` is the first line of the file. It defaults to `1` and its minimum is `1`; `0` is brought to `1` (QY10). It has no maximum: an `offset` past the last line gives no lines | Command |
 
 ## Behaviour
 
@@ -53,6 +55,7 @@ None.
 |---|---|---|
 | `clamp_brings_a_value_into_range` | Unit | `clamp(Some(500), 10, 1, 100) == 100`; `clamp(None, 10, 1, 100) == 10`; `clamp(Some(0), 10, 1, 100) == 1` (QY10) |
 | `impact_depth_zero_is_one` | Unit | `impact` on `Invoice` with `depth = Some(0)` gives the same answer as with `depth = Some(1)` (QY10, QY11) |
+| `file_offset_defaults_to_one` | Unit | `file` with `offset = None` returns from line 1, and `offset = Some(0)` gives the same answer (QY56, QY10) |
 | `file_limit_defaults_to_two_thousand_lines` | Unit | `file` with `limit = None` on a file of 2,500 lines returns 2,000 lines and a `truncated` note (QY11) |
 
 ## Out of scope (deferred)
@@ -66,5 +69,4 @@ None.
 | Question | Blocks |
 |---|---|
 | The default `direction` of `neighbors`. The usage guide gives none; the UTCP manual drafts `both` | The command default of `neighbors --direction` |
-| The default `offset` of `file`. Lines count from 1, but no source says that an omitted offset starts at line 1 | `file` with no offset |
 | Whether `search` inside `explore` uses the `search` limit for each word, or another | [explore](./explore.md) step 1 |

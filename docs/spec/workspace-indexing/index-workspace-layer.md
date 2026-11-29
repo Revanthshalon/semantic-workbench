@@ -66,7 +66,7 @@ pub struct IndexSummary {
 pub enum IndexError {
     /// The configuration could not be loaded, or broke a rule `validate` checks.
     Config(ConfigError),
-    /// A rule from `CF11`, `CF14` to `CF19`, or the problem of WV7, is broken.
+    /// A rule from `CF11`, `CF14` to `CF19`, or `CF26` (WV7), is broken.
     Problems(Vec<ConfigProblem>),
     /// A `pyproject.toml` is not valid TOML. `path` is from the workspace root.
     Manifest { path: RelPath, error: ManifestError },
@@ -101,7 +101,7 @@ impl<S: GraphStore, F: Files, G: Git> IndexWorkspace<S, F, G> {
 | WX4 | Every file is read through the `Files` port, and `.git` through the `Git` port. `run` starts no program: Docker and `git` are never called | Command |
 | WX5 | Each key in a stack's `skipped_keys` gives one log line naming the key and the stack. Each network name taken from the configuration over a name the files state gives one log line. Log lines go to standard error and are shown with `-v` ([output-streams](../ground-rules/output-streams.md)) | Command |
 | WX6 | Indexing an unchanged workspace again gives the same nodes, with the same ids, and the same edges | Command |
-| WX7 | Every index replaces the whole workspace layer: a node or edge that the inputs no longer give is gone after it. The stored warnings are replaced too ([A3](../graph-model/warnings-and-checkouts.md#rules)) | Command |
+| WX7 | Every index replaces the whole workspace layer: a node, edge or entry file record that the inputs no longer give is gone after it. The stored warnings are replaced too ([A3](../graph-model/warnings-and-checkouts.md#rules)) | Command |
 | WX8 | Every index writes one checkout per project, read by the `Git` port ([P4](../graph-model/warnings-and-checkouts.md#rules)) | Command |
 
 ## Behaviour

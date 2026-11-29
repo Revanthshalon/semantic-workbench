@@ -66,4 +66,4 @@ This module is the `workbench` binary as a person or an AI tool meets it. It tur
 | Question | Blocks |
 |---|---|
 | Where does the Homebrew formula live: a tap in this repository, or Homebrew's own collection? The formula name may differ from `workbench` ([#16](https://github.com/Revanthshalon/semantic-workbench/issues/16)) | [installation](./installation.md) |
-| The exact layout of `status` beyond the usage-guide sample: where the branch and commit line of each project goes, and how moved projects and failed files are shown | [manage-output](./manage-output.md) |
+| The exact layout of `status` beyond the usage-guide sample: where the branch and commit line of each project goes, and how new files and failed files are shown | [manage-output](./manage-output.md) |

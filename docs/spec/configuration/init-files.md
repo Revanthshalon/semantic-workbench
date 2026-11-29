@@ -28,6 +28,8 @@ pub fn init(dir: &Path) -> Result<InitReport, InitError>;
 pub enum InitError {
     /// `<dir>/.workbench/config.yml` already exists. Nothing is written.
     AlreadyInitialised,
+    /// A file or folder `init` cannot write. Files already written stay.
+    Io { path: PathBuf, reason: String },
 }
 ```
 
@@ -86,6 +88,8 @@ The resulting folder:
 
 **A second run.** With `.workbench/config.yml` present, `init` returns `InitError::AlreadyInitialised` and writes nothing, not even a missing skill (IN1). Linking skills in an existing workspace is `workbench skills link` ([link-commands](../skills/link-commands.md)).
 
+**A failed write.** When `init` cannot write a file, it returns `InitError::Io` naming the path and the reason, and stops. A failed `init` leaves the files it already wrote. Running it again is safe, because it never overwrites a file (IN2).
+
 **A partial folder.** With `.workbench/` holding only an edited `skills/python/SKILL.md`, and no `config.yml`, `init` writes the other seven files and lists `skills/python/SKILL.md` in `kept`, its text unchanged (IN2).
 
 **The context files.** `ops/contexts/production.yml` holds `host: vm-production.internal` where the template holds `host: vm-staging.internal`, and no occurrence of `staging` (IN4).
@@ -97,6 +101,7 @@ The resulting folder:
 | Condition | Error or code | Exit code |
 |---|---|---|
 | `<dir>/.workbench/config.yml` exists | `InitError::AlreadyInitialised` | `1` |
+| A file or folder cannot be written | `InitError::Io { path, reason }`, naming the path and the reason | `1` |
 
 ## Success criteria
 
@@ -104,6 +109,7 @@ The resulting folder:
 |---|---|---|
 | `init_writes_all_eight_files` | Unit | In an empty temporary folder, all eight files exist below `.workbench/`, `.gitignore` among them, `written` lists the eight, `kept` is empty, and `root` is the folder (IN3, [X6](../ground-rules/graph-file-ignored.md#rules)) |
 | `rule_in1_init_refuses_an_existing_configuration` | Unit | With `.workbench/config.yml` present: `InitError::AlreadyInitialised`, and no other file is created (IN1) |
+| `init_reports_a_file_it_cannot_write` | Unit | With `.workbench/skills` present as a plain file, `init` returns `InitError::Io` whose `path` is below it, and the files written before it are still on disk |
 | `init_fills_in_a_partial_folder` | Unit | With only an edited `skills/python/SKILL.md` present: it is in `kept`, its text is unchanged, and the other seven are in `written` (IN2) |
 | `starter_parses_and_reports_no_projects` | Unit | The starter parses, and `validate` gives exactly one problem, `Cf3` at `projects` |
 | `rule_in4_context_files_name_their_context` | Unit | `production.yml` and `testing.yml` contain no `staging`; `production.yml` contains `vm-production.internal`; `staging.yml` equals the template (IN4) |
@@ -126,6 +132,5 @@ The resulting folder:
 |---|---|
 | The exact text of `templates/starter.yml`. The source fixes only its parts: `version: 1`, the `storage` block, and one commented project entry | init-files |
 | The text of `InitError::AlreadyInitialised`, and whether it names the path | init-files, manage-output |
-| **Blocks coding.** Does `InitError` need a variant, such as `InitError::Io`, for a file that cannot be written, and what is left on disk when `init` fails part way: the files already written, or nothing? | init-files |
 | `init` in a folder inside an existing workspace, such as `~/acme/workspace/notes`: does it set up a second workspace there, or refuse? | init-files |
 | The order of the paths in `written` and `kept`, and whether they are relative to `dir` or absolute | init-files, manage-output |

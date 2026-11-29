@@ -36,11 +36,11 @@ pub struct Env {
 QueryContext {
     store,                                   // opened read-only: storage/opening-the-store
     files: DiskFiles,                        // workspace-indexing/index-workspace-layer
-    roots: ProjectRoots::new(roots),         // each project's id and its path, resolved against the workspace root
+    roots: ProjectRoots::new(roots),         // each project's id, its path resolved against the workspace root, and its `exclude` patterns
 }
 ```
 
-It also builds `DiskGit` ([workspace-indexing/project-checkouts](../workspace-indexing/project-checkouts.md)) for `freshness`, which needs a `Git` that `QueryContext` does not hold; how it is passed is open in [queries/freshness](../queries/freshness.md). `QueryContext` and `ProjectRoots` are [queries/query-results](../queries/query-results.md)'.
+It builds no `Git`: `freshness` needs none ([queries/freshness](../queries/freshness.md)). `QueryContext` and `ProjectRoots` are [queries/query-results](../queries/query-results.md)'.
 
 `src/main.rs` parses `Cli` (a parse error becomes `Outcome::Usage`), builds a `tokio` runtime, builds `Env` from the process, calls `run`, writes `Output.stdout` to standard output and `Output.stderr` to standard error, and exits with `Outcome::exit_code()`.
 
@@ -77,7 +77,7 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | CL37 | A write to a standard output that the reader has closed ends the program quietly with exit code `0`: nothing is written to standard error, and nothing panics | Command |
 | CL38 | `init --enable-shared-skills` behaves as [SK29](../skills/link-commands.md) says. `run` passes `link_skills` the `root: WorkspaceRoot` that `init` returns in its `InitReport`, and the given platforms | Command |
 | CL39 | With `--json`, `run` renders through [json-output](./json-output.md) in place of the text renderer; it never prints both | Command |
-| CL45 | For `status` only, a `StoreError::NotIndexed` from opening the store ([ST18](../storage/opening-the-store.md)) is not an error: `run` returns the never-indexed `Answer<StatusReport>` of [QY53](../queries/status.md), with `indexed_at: None`, zero counts, empty lists, a `Freshness` with `indexed_at: None`, `changed_files: 0` and no moved projects, and `truncated: None`. It renders it ([CL27](./manage-output.md), [CL31](./json-output.md)) and exits `0`. Every other query exits `1` on `NotIndexed` | Command |
+| CL45 | For `status` only, a `StoreError::NotIndexed` from opening the store ([ST18](../storage/opening-the-store.md)) is not an error: `run` returns the never-indexed `Answer<StatusReport>` of [QY53](../queries/status.md), with `indexed_at: None`, zero counts, empty lists, a `Freshness` with `indexed_at: None`, `changed_files: 0` and `new_files: 0`, and `truncated: None`. It renders it ([CL27](./manage-output.md), [CL31](./json-output.md)) and exits `0`. Every other query exits `1` on `NotIndexed` | Command |
 | CL46 | `manual`'s mode text is handed to [utcp-manual/manual-command](../utcp-manual/manual-command.md). An `UnknownMode` from it becomes `Outcome::Usage` with its text, exit `2`, as [X3](../ground-rules/exit-codes.md) requires | Command |
 | CL47 | `neighbors` without `--direction` is called with the default `Direction` that [queries/budgets](../queries/budgets.md) states, put in place of `None` by `run`, because the use case takes a plain `Direction`. The value is open | Command |
 

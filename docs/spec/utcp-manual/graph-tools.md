@@ -45,7 +45,7 @@ pub fn tool_specs(mode: Mode) -> Vec<ToolSpec>;
 | `explore` | `max_files` | integer, `1` to `20` | `8` (draft) |
 | `node` | `node` | string, `NODE_PATTERN` | open |
 | `file` | `file` | string, `NODE_PATTERN` | open |
-| `file` | `offset` | integer, `minimum` `0`, maximum open | `0` |
+| `file` | `offset` | integer, `minimum` `1`, maximum open | `1` |
 | `file` | `limit` | integer, `1` to `2000` | `200` (draft) |
 | `search` | `text` | string, `TEXT_PATTERN` | open |
 | `search` | `kind` | string, `enum`: `*` and every `NodeKindName::as_str` value, in the order of `NodeKindName::ALL` ([node-kinds](../graph-model/node-kinds.md)), as `query --kind` accepts ([CL3](../command-line/command-tree.md)) | `*` |
@@ -62,7 +62,7 @@ pub fn tool_specs(mode: Mode) -> Vec<ToolSpec>;
 | `neighbors` | `direction` | string, `enum`: `in`, `out`, `both` | `both` (draft; the command's own default is open in `queries`) |
 | `files` | `project` | string, `PROJECT_PATTERN` | `*` |
 
-An integer range, written as `minimum` and `maximum`, equals the range of the command's option in [queries/budgets](../queries/budgets.md) (QY11), so no value the schema allows is clamped by the command. `offset` has `minimum` `0`; its `maximum` is open.
+An integer range, written as `minimum` and `maximum`, equals the range of the command's option in [queries/budgets](../queries/budgets.md) (QY11), so no value the schema allows is clamped by the command. `offset` is a 1-based line number ([QY56](../queries/budgets.md#rules)): `minimum` `1`, default `1`; its `maximum` is open.
 
 `dependencies` and `status` take no argument: their `inputs` are `{"type": "object", "properties": {}, "required": []}`.
 
@@ -147,7 +147,6 @@ None. A tool that breaks [argument-safety](./argument-safety.md) is refused by `
 | What `default` the subject arguments carry: `question`, `node`, `file`, `text`. The sources say every argument has a default but give none for these | UM17 |
 | The draft defaults: `explore` `max_files` `8`, `file` `limit` `200`, `neighbors` `depth` `1` and `direction` `both` (TO_REFINE) | UM16, UM17 |
 | Check with a real client that an argument given at its default value is inserted as expected, and what a client does with an argument left out (TO_REFINE) | UM17 |
-| The `file` tool's `offset` default `0` and `minimum` `0` come from the draft manual, but [queries/node-view](../queries/node-view.md) counts lines from 1 (`offset 2, limit 2` gives lines 2 and 3), so `0` may name no line. Owner decision: keep `0`, or make the default and minimum `1`. The `maximum` of `offset` is also open | UM16, [UM13](./argument-safety.md) |
 | `impact` `depth` is `1` to `10`, following the command's range; the draft manual said `0` to `10`. Confirm | UM16 |
 | The descriptions are drafts, best tuned by trying them with a real AI tool | UM22 |
 | Whether `explore` and `impact` stay under the client's 120-second call limit on a large workspace (TO_REFINE) | Approval of the tools |

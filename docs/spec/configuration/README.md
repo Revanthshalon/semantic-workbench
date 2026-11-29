@@ -8,7 +8,7 @@ Consolidates: [configuration-guide.md](../../configuration-guide.md), [capabilit
 
 ## Objective
 
-A person describes the workspace once, in `.workbench/config.yml`: which folders are projects, which binaries they run, how services talk to each other at run time, and the facts the compose files cannot state. This module finds the workspace root, reads that file, checks every rule that can be checked without reading other files, and hands the indexer a validated `Config` built from the domain's value types. It also writes the files `workbench init` creates. A misspelled field or a dangling reference is reported before anything is indexed, all at once, each problem naming its rule and its field. When the module is done, `locate`, `load`, `validate` and `init` exist, the Acme Shop configuration and `templates/config.yml` load with no problem, and every rule from `CF1` to `CF13` and `CF20` to `CF24` has a test that breaks only that rule.
+A person describes the workspace once, in `.workbench/config.yml`: which folders are projects, which binaries they run, how services talk to each other at run time, and the facts the compose files cannot state. This module finds the workspace root, reads that file, checks every rule that can be checked without reading other files, and hands the indexer a validated `Config` built from the domain's value types. It also writes the files `workbench init` creates. A misspelled field or a dangling reference is reported before anything is indexed, all at once, each problem naming its rule and its field. When the module is done, `locate`, `load`, `validate` and `init` exist, the Acme Shop configuration and `templates/config.yml` load with no problem, and every rule from `CF1` to `CF13` and `CF20` to `CF25` has a test that breaks only that rule.
 
 ## Features
 
@@ -46,13 +46,13 @@ Reading is two passes. [raw-configuration](./raw-configuration.md) turns YAML in
 | Group | Ids | What |
 |---|---|---|
 | `CF` | `CF1` to `CF19` | The rules of the configuration guide, numbered as there: rule *n* is `CFn` |
-| `CF` | `CF20` and up | Rules of the configuration that the guide does not number. The next free id is `CF25` |
+| `CF` | `CF20` and up | Rules of the configuration that the guide does not number. The next free id is `CF27` |
 | `WL` | `WL1` to `WL3` | Finding the workspace root |
 | `IN` | `IN1` to `IN4` | What `init` writes |
 
-`C` is not used: graph-model's `C1` to `C3` are rules of call sites. A broken `CF` rule that `validate` reports is a `ConfigProblem` carrying a `ConfigRule` ([config-errors](./config-errors.md)). `CF1` and `CF21` are broken while the file is read, and give a `SyntaxError` instead.
+`C` is not used: graph-model's `C1` to `C3` are rules of call sites. `CF25` and `CF26` are not in the guide: `CF25` is a value outside its list or a malformed path ([validated-model](./validated-model.md#rules)), and `CF26` is owned by `workspace-indexing`. A broken `CF` rule that `validate` reports is a `ConfigProblem` carrying a `ConfigRule` ([config-errors](./config-errors.md)). `CF1` and `CF21` are broken while the file is read, and give a `SyntaxError` instead.
 
-`CF14` to `CF19` need the files on disk: the compose files, and each binary's entry file. They are owned by [`workspace-indexing`](../workspace-indexing/README.md), which reports them as a `ConfigProblem` with the `ConfigRule` defined here, so `check` does not report them and `index` does.
+`CF14` to `CF19` and `CF26` need the files on disk: the compose files, and each binary's entry file. They are owned by [`workspace-indexing`](../workspace-indexing/README.md), which reports them as a `ConfigProblem` with the `ConfigRule` defined here, so `check` does not report them and `index` does.
 
 | Id | Summary | Owner |
 |---|---|---|
@@ -62,6 +62,7 @@ Reading is two passes. [raw-configuration](./raw-configuration.md) turns YAML in
 | CF17 | No `exclude` pattern matches a binary's `entry` | `workspace-indexing` |
 | CF18 | A link's `service` exists, in the named `stack` when one is given; a name in more than one stack needs `stack` | `workspace-indexing` |
 | CF19 | Every binary's `entry` file exists | `workspace-indexing` |
+| CF26 | A service with no mapping whose build context holds a `${` variable cannot be matched; it needs a mapping under `services` (WV7 of [service-matching](../workspace-indexing/service-matching.md#rules)) | `workspace-indexing` |
 
 ### Where rule tests run
 
@@ -106,7 +107,7 @@ A project may sit outside the workspace root, such as `../billing-api`. Prefer r
 | Runtime links | Declared by hand in Release 1 (ADR 0004). A wrong edge costs more than a missing one, because an AI tool acts on it |
 | Binaries | Always written by hand, never detected |
 | A binary's framework | Set on a binary, never on a project. Absent means "read from the files", which `workspace-indexing` decides. `none` means "decided: no framework" |
-| Which rules `check` runs | `CF1` to `CF13` and `CF20` to `CF24`, which need only the configuration. The rules that need other files run at the start of `index` |
+| Which rules `check` runs | `CF1` to `CF13` and `CF20` to `CF25`, which need only the configuration. The rules that need other files run at the start of `index` |
 | `init` once only | `init` refuses a workspace that already has a configuration (ADR 0023). Linking skills later is `workbench skills link`, owned by [`skills`](../skills/link-commands.md) |
 | What `init` writes besides the configuration | `init` writes all eight files, skills and ops included ([init-files](./init-files.md)). The text of the skills belongs to [`skills`](../skills/skill-files.md); the `.gitignore` line belongs to [graph-file-ignored](../ground-rules/graph-file-ignored.md) |
 | Eight files, not two | `init` writes the eight files of [init-files](./init-files.md). The quick start of [usage-guide.md](../../usage-guide.md) still says `init` writes `config.yml` and `.gitignore` only; that page is out of date, and this module wins |

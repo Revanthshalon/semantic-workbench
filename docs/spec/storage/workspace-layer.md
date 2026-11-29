@@ -15,13 +15,14 @@ The workspace layer, the projects, binaries, stacks, services, networks and thei
 async fn rebuild_workspace_layer(&mut self, layer: WorkspaceLayer) -> Result<(), StoreError>;
 ```
 
-`WorkspaceLayer { nodes, edges, warnings, checkouts }` ([store-port](./store-port.md)). Inside the index's transaction:
+`WorkspaceLayer { nodes, edges, warnings, checkouts, files }` ([store-port](./store-port.md)). `nodes` holds the entry `File` node of every binary, and `files` holds one record for each of them (five for Acme Shop). Inside the index's transaction:
 
 1. Write every node of `layer.nodes`, by id. A node that is already there is updated in place.
-2. Delete every workspace node that `layer.nodes` does not hold.
+2. Delete every workspace node that `layer.nodes` does not hold. Delete too every `File` node that ends an `EntryPoint` edge and that `layer.nodes` does not hold, with its file record: the entry `File` nodes belong to the workspace layer.
 3. Delete every workspace edge, every edge whose provenance is `Manifest`, `Compose`, `Dockerfile` or `Declared` except `Invokes` edges, which stage 2 writes. Insert `layer.edges`.
 4. Delete every warning. Insert `layer.warnings`.
 5. Write each checkout of `layer.checkouts`, replacing the row of its project.
+6. Write every record of `layer.files`, replacing the stored record of the same project and path.
 
 ## Rules
 
@@ -30,6 +31,7 @@ async fn rebuild_workspace_layer(&mut self, layer: WorkspaceLayer) -> Result<(),
 | ST38 | A node written by `rebuild_workspace_layer` whose id is already stored is updated in place, never deleted and inserted, so no edge that starts or ends at it is lost | Indexer |
 | ST39 | After `rebuild_workspace_layer`, the workspace nodes in the store are exactly those of the layer, and the workspace edges exactly those of the layer. `Invokes` edges are left to [stage-two-results](./stage-two-results.md) | Indexer |
 | ST40 | `rebuild_workspace_layer` replaces every stored warning with the layer's warnings, and each project's checkout with the layer's checkout of it | Indexer |
+| ST43 | `rebuild_workspace_layer` writes every record of `layer.files`, and deletes the entry `File` node, and its record, of a binary that the layer no longer names. A record it wrote is replaced when `replace_file` later writes a record for the same project and path, as it does for a Python entry file | Indexer |
 
 The rule that every index replaces all stored warnings with those it raised is [A3](../graph-model/warnings-and-checkouts.md#rules), kept by the indexer. ST40 is the store's part of it.
 
@@ -61,6 +63,9 @@ The rule that every index replaces all stored warnings with those it raised is [
 | `removed_link_is_deleted` | Store | A layer without the declared `ConnectsTo` from `admin`: `edges(&[admin], Out, &[ConnectsTo])` is empty (ST39) |
 | `rebuild_leaves_invokes` | Store | On the seeded `acme()`, `rebuild_workspace_layer` keeps the `Invokes` edge from `consumer` to `ledger-consumer run` (ST39) |
 | `rebuild_replaces_warnings` | Store | A layer with one warning, written over a store with three: `warnings()` is that one (ST40) |
+| `rebuild_writes_the_entry_file_records` | Store | On a new store, `rebuild_workspace_layer` of `acme_workspace_layer()` with its five entry file records, then `files` gives five records. The record of `web-app`'s `main.ts` has status `GrammarUnavailable` (ST43) |
+| `rebuild_deletes_a_removed_entry_file` | Store | A layer without Binary `worker` and its entry `File` node: `node` of that file is `None` and `files` holds no record for its path (ST43) |
+| `replace_file_replaces_an_entry_record` | Store | After the layer is written, `replace_file` of `worker.py` with its own record leaves one record for that path, the replacing one (ST43) |
 | `rebuild_replaces_a_checkout` | Store | A layer with billing on another commit: `checkouts()` holds the new commit for billing and the others unchanged (ST40) |
 
 ## Out of scope (deferred)
@@ -74,6 +79,5 @@ The rule that every index replaces all stored warnings with those it raised is [
 | Question | Blocks |
 |---|---|
 | Step 4 deletes every warning, and `replace_analysis` adds stage 2's warnings without deleting. A3 holds only if the workspace layer is written before stage 2 in every index. Is that order a rule of the indexer, or should `replace_analysis` delete the stage 2 codes itself? | ST40, A3, [stage-two-results](./stage-two-results.md) |
-| The layer holds the five entry `File` nodes, which are code nodes. Step 2 never deletes them, since they are not workspace nodes. Who deletes the entry `File` node of a binary removed from the configuration, and who writes the file record of `web-app`'s `main.ts` with `GrammarUnavailable`? `WorkspaceLayer` has no file records | ST39, `files` on `web-app` |
 | A layer edge with the identity of a stored edge (a `Contains` edge from a `Project` to an entry `File`, also written by the file's parse): is it updated, kept, or refused? | ST39 |
 | Does step 5 delete the checkout of a project that is no longer in the configuration? | ST40 |

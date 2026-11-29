@@ -47,8 +47,9 @@ A default that only the files can give stays `None` in `Config`: `import_names`,
 |---|---|---|
 | CF2 | `version` is `1` | Build |
 | CF24 | `validate` checks every rule and returns every problem it finds, never only the first. Each problem names its rule and the field it is about | Build |
+| CF25 | A value outside its list (`language`, `dependency_manager`, `framework`, `scope`, `via`, `role`, `provider`), and a malformed `RelPath` field (`./x`, `/abs`, `a/../b`, empty, and a leading `..` in a project stack's `files`), are read as text by `parse` and reported by `validate` as a `ConfigProblem` with `ConfigRule::Cf25` and the field path of the value, together with every other problem. Neither is a `SyntaxError` | Build |
 
-The rules `validate` checks: CF2 and CF24 here; [CF3, CF4, CF20](./project-list.md#rules); [CF5](./binaries-and-frameworks.md#rules); [CF6, CF7, CF8](./cross-references.md#rules); [CF9, CF10](./runtime-links.md#rules); [CF11, CF12](./stacks.md#rules); [CF13](./storage-and-analysis.md#rules); [CF22](./reserved-sections.md#rules).
+The rules `validate` checks: CF2, CF24 and CF25 here; [CF3, CF4, CF20](./project-list.md#rules); [CF5](./binaries-and-frameworks.md#rules); [CF6, CF7, CF8](./cross-references.md#rules); [CF9, CF10](./runtime-links.md#rules); [CF11, CF12](./stacks.md#rules); [CF13](./storage-and-analysis.md#rules); [CF22](./reserved-sections.md#rules).
 
 ## Behaviour
 
@@ -57,6 +58,10 @@ The rules `validate` checks: CF2 and CF24 here; [CF3, CF4, CF20](./project-list.
 **The complete sample.** `templates/config.yml` gives no problem and three notices.
 
 **The smallest configuration.** No problem: one project, `billing-api`, with no binaries, links or stacks.
+
+**An unknown language.** `language: ruby` on the first project gives CF25 at `projects[0].language`, and any other problem in the file is listed with it (CF24, CF25).
+
+**A malformed path.** `entry: ./src/main.py` gives CF25 at the field of that `entry`; so do `/abs`, `a/../b` and an empty `entry` (CF25).
 
 **Another version.** `version: 2` gives CF2 at `version`.
 
@@ -77,6 +82,10 @@ The rules `validate` checks: CF2 and CF24 here; [CF3, CF4, CF20](./project-list.
 | `acme_configuration_is_valid` | Unit | No problems, four projects, five binaries, five links |
 | `complete_template_is_valid` | Unit | `templates/config.yml` gives no problems, and three notices |
 | `smallest_configuration_is_valid` | Unit | The four-field example gives one project, `billing-api`, and no problems |
+| `rule_cf25_unknown_language_is_a_problem` | Unit | `language: ruby` gives exactly one problem, `Cf25` at `projects[0].language`, not a `SyntaxError` |
+| `rule_cf25_malformed_path_is_a_problem` | Unit | `entry` set to `./x`, `/abs`, `a/../b` and an empty string, each in turn, gives exactly one problem, `Cf25` at the `entry` field |
+| `rule_cf25_stack_file_with_leading_dots_is_a_problem` | Unit | A project stack file `../docker-compose.yml` gives exactly one problem, `Cf25`, at `projects[0].compose.files[0]` |
+| `rule_cf25_is_reported_with_other_problems` | Unit | A file with `language: ruby` and `version: 2` gives two problems, `Cf2` and `Cf25` (CF24) |
 | `every_problem_is_reported` | Unit | A file breaking CF3, CF7 and CF11 gives three problems, with rules `Cf3`, `Cf7` and `Cf11` (CF24) |
 | `validate_applies_the_defaults` | Unit | The Acme configuration gives `discover: true` on every project, backend `Sqlite`, path `.workbench/graph.db`, `flow_rounds` `10` |
 
@@ -90,6 +99,5 @@ The rules `validate` checks: CF2 and CF24 here; [CF3, CF4, CF20](./project-list.
 
 | Question | Blocks |
 |---|---|
-| **Owner decision.** What does an out-of-list enum value (`language`, `dependency_manager`, `framework`, `scope`, `via`, `role`, `provider`), or a malformed `RelPath` field (`./x`, `/abs`, `a/../b`, empty), give: a `SyntaxError` from serde, or a `ConfigProblem` under a new rule `CF25`? `workspace-indexing`'s WV7 problem ([service-matching](../workspace-indexing/service-matching.md#rules)) also needs a `ConfigRule`, `CF25` or `CF26`. Referred to by project-list, binaries-and-frameworks, local-dependencies, runtime-links, stacks and reserved-sections | validated-model, every data feature, config-errors |
 | The order of the problems in the list: file order, or rule order? The sources do not say | validated-model, manage-output |
 | When a project's `id` breaks CF3, which id do references to it match against: the raw text, or none? Matching the raw text would keep one mistake to one problem | validated-model |

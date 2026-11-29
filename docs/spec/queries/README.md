@@ -3,7 +3,7 @@
 Status: draft
 Module id: `queries`
 Capabilities: `Q1` to `Q7`, `Q10` to `Q14` (`Q8` and `Q9` are deferred to Later)
-Depends on: `storage`; also `graph-model` (types), `code-indexing` (`check_file`) and `workspace-indexing` (the `Files` and `Git` ports). See [What the module uses from others](#what-the-module-uses-from-others)
+Depends on: `storage`; also `graph-model` (types), `code-indexing` (`check_file`) and `workspace-indexing` (the `Files` port). See [What the module uses from others](#what-the-module-uses-from-others)
 Consolidates: [usage-guide.md](../../usage-guide.md) ("Asking the graph" and each query command), [graph-model.md](../../graph-model.md#walking-the-graph) ("Walking the graph"), [storage-model.md](../../storage-model.md#how-the-store-is-read) ("How the store is read", the query side), [python-parsing.md](../../python-parsing.md) ("Tests to run for a change", "API contracts", "Event contracts", and what `node`, `search`, `files` and `impact` show from stage 2), [example-workspace.md](../../example-workspace.md#what-this-gives-an-ai) ("What this gives an AI"), [capability map §Q](../../capability-map.md#q-queries), ADRs [0005](../../adrs/0005-source-is-read-from-files-not-stored.md), [0007](../../adrs/0007-walks-run-above-the-store-port.md), [0009](../../adrs/0009-flat-commands-one-mcp-tool-each.md), and the query side of [0003](../../adrs/0003-the-graph-changes-only-on-index.md)
 
 ## Objective
@@ -14,10 +14,10 @@ This module answers every question the command line and the UTCP manual can ask 
 
 | Feature | Covers | Rules | Depends on |
 |---|---|---|---|
-| [query-results](./query-results.md) | `Answer<T>`, `Freshness`, `MovedProject`, `Location`, `QueryContext`, `QueryError`, `truncated` | QY1 to QY6 | none |
+| [query-results](./query-results.md) | `Answer<T>`, `Freshness`, `Location`, `QueryContext`, `QueryError`, `truncated` | QY1 to QY6 | none |
 | [node-ref](./node-ref.md) | `NodeRef`, `NodeRef::parse`, `find_node`: naming a node; `parse_file_ref`: naming a file | QY7 to QY9, QY54 | query-results |
-| [budgets](./budgets.md) | `clamp`, every default and range, the walk's node budget | QY10, QY11 | query-results |
-| [freshness](./freshness.md) | `freshness`: when the graph was indexed, files changed since, projects on another commit | QY12, QY13 | query-results |
+| [budgets](./budgets.md) | `clamp`, every default and range, the walk's node budget | QY10, QY11, QY56 | query-results |
+| [freshness](./freshness.md) | `freshness`: when the graph was indexed, files changed since, new files | QY12, QY13, QY55 | query-results |
 | [source-blocks](./source-blocks.md) | `SourceBlock`, `SourceState`, `read_source`: a node's source read through its span | QY14 to QY17 | query-results |
 | [walk](./walk.md) | `Step`, `Reached`, `WalkResult`, `walk`: the breadth-first walk above the store port | QY18 to QY20 | query-results, budgets |
 | [search](./search.md) | `search`: nodes by name or by a route's full path, filtered, ranked | QY21 to QY23 | query-results, budgets |
@@ -41,7 +41,7 @@ These hold for every feature of the module. A feature repeats none of them.
 ### What a use case is
 
 - **One use case per question.** Each is an `async fn` that takes a `&QueryContext<S, F>` and the question's arguments, and returns `Result<Answer<T>, QueryError>` ([query-results](./query-results.md)).
-- **Ports only.** A use case reaches the store through `GraphStore` ([store-port](../storage/store-port.md)), the files through `Files` ([index-workspace-layer](../workspace-indexing/index-workspace-layer.md)) and git through `Git` ([project-checkouts](../workspace-indexing/project-checkouts.md)), both defined by `workspace-indexing`. It knows no SQLite, no configuration file and no terminal.
+- **Ports only.** A use case reaches the store through `GraphStore` ([store-port](../storage/store-port.md)), and the files through `Files` ([index-workspace-layer](../workspace-indexing/index-workspace-layer.md)), defined by `workspace-indexing`. It knows no SQLite, no configuration file and no terminal.
 - **Nothing printed.** A use case returns values. Rendering text, choosing exit codes and writing `--json` belong to `command-line` ([read-output](../command-line/read-output.md), [json-output](../command-line/json-output.md)).
 - **Read only.** No use case writes the store, as [X1](../ground-rules/read-only-queries.md#rules) requires.
 - **The store never walks.** A walk asks the store for the edges of a set of nodes, decides where to go next, and asks again ([walk](./walk.md)). So every query behaves the same on any store (ADR 0007).
@@ -64,7 +64,6 @@ The defaults and ranges of every option are owned here, by [budgets](./budgets.m
 | `MemoryStore`, used by every test | [memory-store](../storage/memory-store.md) |
 | `check_file` and the racy-file rule | [incremental-indexing](../code-indexing/incremental-indexing.md) |
 | `Files`, `FileStat` | [index-workspace-layer](../workspace-indexing/index-workspace-layer.md) |
-| `Git`, `Checkout` | [project-checkouts](../workspace-indexing/project-checkouts.md) |
 | `ProjectRoots`, built from the configuration | [wiring](../command-line/wiring.md) builds it; its type is defined in [query-results](./query-results.md) |
 | What reach follows, which nodes are tests and fixtures | [reach](../code-indexing/reach.md), [pytest-fixtures](../code-indexing/pytest-fixtures.md) |
 | `fixtures::acme()` | [graph-validation](../graph-model/graph-validation.md) |
@@ -106,14 +105,14 @@ cargo test --locked use_cases::query::        # this module's tests only
 | Path | Holds |
 |---|---|
 | `src/use_cases/query/mod.rs` | `mod` lines and re-exports |
-| `src/use_cases/query/results.rs` | `Answer`, `Freshness`, `MovedProject`, `Location`, `QueryContext`, `ProjectRoots`, `QueryError` |
+| `src/use_cases/query/results.rs` | `Answer`, `Freshness`, `Location`, `QueryContext`, `ProjectRoots`, `QueryError` |
 | `src/use_cases/query/*.rs` | One file per feature, named after it |
 
 `src/use_cases/query` may depend on `src/domain` and `src/ports`, and on `src/use_cases/file_change.rs` for `check_file`. Nothing else ([GR13](../ground-rules/README.md#shared-decisions)).
 
 ### Testing strategy
 
-Every test is a unit test beside the code ([GR3](../ground-rules/README.md#shared-decisions)) and runs on `MemoryStore` seeded with `fixtures::acme()`, with an in-memory `Files` that holds the Acme Shop source and a stub `Git`. No test needs SQLite or an indexer. Level `Unit` below means exactly this. A test that needs a case Acme Shop lacks, such as a node with many callers, an import under `if TYPE_CHECKING:`, a sixth level of nested models or a file nothing imports, adds those nodes and edges to its own copy of the fixture, built through the constructors, and says so in its assertion. The Binary-level proof that a query leaves the store unchanged is [`queries_cannot_write`](../ground-rules/read-only-queries.md#success-criteria), owned by ground-rules.
+Every test is a unit test beside the code ([GR3](../ground-rules/README.md#shared-decisions)) and runs on `MemoryStore` seeded with `fixtures::acme()`, with an in-memory `Files` that holds the Acme Shop source. No test needs SQLite or an indexer. Level `Unit` below means exactly this. A test that needs a case Acme Shop lacks, such as a node with many callers, an import under `if TYPE_CHECKING:`, a sixth level of nested models or a file nothing imports, adds those nodes and edges to its own copy of the fixture, built through the constructors, and says so in its assertion. The Binary-level proof that a query leaves the store unchanged is [`queries_cannot_write`](../ground-rules/read-only-queries.md#success-criteria), owned by ground-rules.
 
 ### Boundaries
 
@@ -139,5 +138,4 @@ Every test is a unit test beside the code ([GR3](../ground-rules/README.md#share
 | Question | Blocks |
 |---|---|
 | The exact text of the `truncated` notes that are not a `limit` (the walk's node budget, `explore`'s files left out, `file`'s lines left out) and of every `QueryError` message. No source gives one; the `limit` form is decided in [QY2](./query-results.md#rules) | Each feature's tests that assert such a message |
-| `freshness` needs `Git`, but `QueryContext` holds only the store, the files and the roots. Owner decision: `QueryContext<S, F, G>`, or `Git` as a separate argument | [query-results](./query-results.md), [freshness](./freshness.md), every use case's signature |
 | Several orderings are unset: callers and callees, neighbors, `impact`'s projects and entries, `deps`, `files`, and the nodes of one depth inside a walk | [QY3](./query-results.md#rules) for those features |

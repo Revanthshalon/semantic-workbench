@@ -51,10 +51,11 @@ The text of a value:
 |---|---|---|
 | FX1 | The text of a value is worked out by the table above. A part that cannot be worked out is `Unknown` | Indexer |
 | FX2 | `Name(obj.X)`, where `obj` has a class (declared, bound once or inferred) whose `Field` `X` has a string default, takes the default's text, and the text is marked `uses_defaults`, because the environment may change it at run time | Indexer |
-| FX3 | When a value's text has a hole that names a parameter of its function, the hole is filled at each call site of that function with that call site's argument, making one copy per call site, owned by the caller and placed at its call. When the caller's argument is itself a parameter, the copy is carried up again, at most `analysis.flow_rounds` call levels in all | Indexer |
+| FX3 | When a value's text has a hole that names a parameter of its function, the hole is filled at each call site of that function with that call site's argument, making one copy per call site, owned by the caller and placed at its call. When the caller's argument is itself a parameter, the copy is carried up again, at most `analysis.flow_rounds` call levels in all. A hole that fills one whole path segment (between `/` and `/`, or between `/` and the end) is the exception: it stays `{?}` in place and is not carried. Any other parameter hole (part of a segment, or the whole path) is carried | Indexer |
 | FX4 | A hole that names an attribute of `self` set in `__init__` from a parameter, such as a client class's base URL, is filled from the arguments of the call that created the receiver. The caller's receiver must be a name bound once to that call | Indexer |
 | FX5 | A copy that is still waiting on a parameter when the level limit is reached is dropped, and `FlowRoundLimit` says so ([FT8](./flow-types.md)) | Indexer |
 | FX6 | Text is never stored. It shows only in what it fills: a route path, a `Requests` edge, a `Sends` edge, an unmatched call or message | Indexer |
+| FX7 | `analysis.flow_rounds: 0` stops carrying types and text across calls only. Text worked out inside one function, such as constants and `BASE + "/x"`, is still worked out, so route prefixes and URLs given as constants keep their text | Indexer |
 
 ## Behaviour
 
@@ -71,6 +72,8 @@ def fetch_invoice(invoice_id):
     return get(f"/invoices/{invoice_id}")              # fills `path`: /invoices/{?}
 ```
 
+`invoice_id` fills the whole segment `/{invoice_id}`, so it stays `{?}` in place (FX3): the text `/invoices/{?}` is not carried to the callers of `fetch_invoice`. `path` in `get` is the whole path, so it is carried.
+
 The HTTP call in `get` gets one copy for the call in `fetch_invoice`: `{?}/v1/invoices/{?}`, owned by `fetch_invoice` at its call to `get`. A second caller `get("/receipts")` gives a second copy `{?}/v1/receipts`, owned by that caller.
 
 **A client class.**
@@ -86,7 +89,7 @@ billing.invoice(7)          # base URL http://billing:8000/v1, path /invoices/{?
 
 **A settings default.** `class Settings(BaseSettings): API_PREFIX: str = "/api"` and `settings = Settings()`: `prefix=settings.API_PREFIX` has the text `/api` with `uses_defaults`.
 
-**Acme Shop.** `BILLING_URL = "http://api:8000"` in `clients.py`, so `f"{BILLING_URL}/v1/invoices/{invoice_id}"` in `fetch_invoice` has the text `http://api:8000/v1/invoices/{?}`. `"kafka:9092"` and `"invoice.created"` are literals.
+**Acme Shop.** `BILLING_URL = "http://api:8000"` in `clients.py`, so `f"{BILLING_URL}/v1/invoices/{invoice_id}"` in `fetch_invoice` has the text `http://api:8000/v1/invoices/{?}`. `"kafka:9092"` and `"invoice.created"` are literals. `fetch_invoice(invoice_id)`'s hole fills one whole segment, so it stays `{?}` and the `Requests` edge starts at `fetch_invoice`, not at its caller `add_entry`.
 
 ## Errors
 
@@ -103,6 +106,9 @@ None.
 | `rule_fx3_carried_up_two_levels` | Unit | `a(p) → b(q) → httpx.get(q)` with `a("/x")` gives a copy owned by the caller of `a` |
 | `rule_fx4_client_class_base_url` | Unit | `BillingClient("http://billing:8000/v1").invoice(7)` gives base URL `http://billing:8000/v1` |
 | `rule_fx5_copy_beyond_the_limit_is_dropped` | Unit | With `flow_rounds: 1`, the two-level chain gives no copy for the outer caller and raises `FlowRoundLimit` |
+| `rule_fx3_whole_segment_hole_stays_in_place` | Unit | `get(f"/invoices/{invoice_id}")` in `fetch_invoice`: no copy is made for the caller of `fetch_invoice`; the text is `/invoices/{?}` |
+| `rule_fx3_partial_segment_hole_is_carried` | Unit | `get(f"/invoices/inv-{n}")`: the hole is part of a segment and is carried to the callers |
+| `rule_fx7_rounds_zero_still_works_out_constants` | Unit | With `flow_rounds: 0`, `BASE + "/x"` with `BASE = "/v1"` has text `/v1/x`, and a helper call gets no copy |
 | `acme_fetch_invoice_text` | Unit | The URL argument of `httpx.get` in `fetch_invoice` has text `http://api:8000/v1/invoices/{?}` |
 
 ## Out of scope (deferred)
@@ -115,7 +121,5 @@ None.
 
 | Question | Blocks |
 |---|---|
-| Owner decision: when is a hole that names a parameter carried to callers, and when does it stay `{?}` in place? python-parsing.md's Acme answer gives the `Requests` edge of `fetch_invoice(invoice_id)` to `fetch_invoice` itself, with path `/v1/invoices/{?}`, and its helper example also stops at `fetch_invoice`; read literally, FX3 would carry a copy on to `fetch_invoice`'s caller `add_entry`. Reviewer's recommendation: a parameter hole that fills one whole path segment stays `{?}` in place; any other parameter hole is carried to callers. That keeps Acme's `Requests` edge at `fetch_invoice` | FX3; the source node of Acme's `Requests` edge in [http-call-matching](./http-call-matching.md) |
-| Owner decision: does `flow_rounds: 0` also stop working out text that holds no parameter, such as `BASE + "/x"`? python-parsing.md says `0` turns 2b off, and text is part of 2b; then route prefixes and URLs given as constants would all be `{?}`. The alternative is that `0` only stops carrying text to callers | FX1 to FX6 under `flow_rounds: 0`; route paths and HTTP matches with 2b off |
 | Does FX2 apply to a field default of any workspace class, or only of a pydantic `BaseSettings` subclass? python-parsing.md says "such as a pydantic `BaseSettings`" | `rule_fx2_settings_default` for plain classes |
 | `str.format` keyword fields filled from a dict, and `%` formatting, are not listed | FX1 for those forms |

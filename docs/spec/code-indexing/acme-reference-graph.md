@@ -81,5 +81,4 @@ None.
 | Question | Blocks |
 |---|---|
 | The reference scripts follow python-parsing.md where Acme exercises it, but leave several rules unexercised (stubs, re-exports, overrides, `uses_defaults`, five of the six message libraries). Where the scripts and this spec differ, the spec wins and the script is fixed; who fixes them, and when, is not set | `indexed_graph_equals_the_reference_graph` if a fix changes `graph.json` |
-| The source node of `fetch_invoice`'s `Requests` edge depends on [flow-text](./flow-text.md)'s open question | `indexed_graph_equals_the_reference_graph` |
 | `reference_scripts_regenerate_identically` runs Python from a Rust test or from CI; which one is not set | That test's Level and home |

@@ -37,7 +37,7 @@ pub fn resolve_networks(config: &Config, stacks: &[ResolvedStack])
 
 | Id | Rule | Enforced |
 |---|---|---|
-| WN1 | A network's real name is its stack's configuration entry under `networks`, used exactly as written, else the name its files state, else `<Compose name>_<key>` | Indexer |
+| WN1 | A network's real name is its stack's configuration entry under `networks`, used exactly as written, else the name its files state, else the key as written when the network is external, else `<Compose name>_<key>`. The `<Compose name>_<key>` form applies only to a network the stack creates | Indexer |
 | WN2 | A configuration entry wins over a name the files state. Using it gives a log line, not a warning | Indexer |
 | WN3 | A network whose name is `Unreadable` and that has no configuration entry has no real name, and gives one `NetworkNameUnknown` warning whose subject is that network | Indexer |
 | WN4 | Each distinct known real name gives one `Network` node, with the `Workspace` scope and the real name as its name and qualified name, however many stacks use it. The implicit `default` network of a stack gets a node only when a service of that stack joins it | Indexer |
@@ -85,6 +85,7 @@ Eight `Joins` edges, all `Compose`: `kafka` and `postgres` to `acme-backbone`; b
 | Test | Level | Asserts |
 |---|---|---|
 | `rule_wn1_unstated_network_gets_the_compose_name_in_front` | Unit | Billing's `default` has the real name `billing-api_default` |
+| `rule_wn1_external_network_without_a_name_uses_its_key` | Unit | An external network `shared` with no `name` has the real name `shared`, not `<Compose name>_shared`; a network the stack creates keeps `<Compose name>_<key>` |
 | `rule_wn2_configuration_network_name_wins` | Unit | Ledger's `backbone` is `acme-backbone`, with `from_configuration`, and no warning |
 | `rule_wn3_unreadable_network_without_an_entry_warns` | Unit | One `NetworkNameUnknown` about `Subject::Network { stack: ledger, key: backbone }`, and `real_name == None` |
 | `rule_wn4_one_node_per_real_name` | Unit | Through `build_workspace_layer`: two `Network` nodes for Acme, `acme-backbone` and `billing-api_default`; no `acme-infra_default` |
@@ -101,7 +102,6 @@ None.
 
 | Question | Blocks |
 |---|---|
-| Owner decision, blocking: the real name of an external network with no `name`. Docker uses the key as written; WN1 as written gives `<Compose name>_<key>`, which would make such a network look private to its stack | WN1 |
 | Does a network that a file declares and no service joins get a node? | WN4 |
 | Is a network with no real name `Parsed` from its file entry, or `Declared`? Its id depends on it | WN6 |
 | Should an external declaration be passed over when choosing which entry a shared network is parsed from? In Acme it makes no difference | WN5 |

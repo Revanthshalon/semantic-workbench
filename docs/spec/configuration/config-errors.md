@@ -21,6 +21,8 @@ pub enum ConfigError {
     Syntax(#[from] SyntaxError),
     /// `.workbench/config.yml` does not exist. See loading.
     Missing { path: PathBuf },
+    /// `.workbench/config.yml` exists and cannot be read: no permission, or not UTF-8. See loading.
+    Unreadable { path: PathBuf, reason: String },
     /// The file was read, and broke one rule or more. Holds every problem found.
     Invalid(Vec<ConfigProblem>),
 }
@@ -38,15 +40,15 @@ pub struct ConfigProblem {
 pub enum ConfigRule {
     Cf2, Cf3, Cf4, Cf5, Cf6, Cf7, Cf8, Cf9, Cf10, Cf11, Cf12, Cf13,
     Cf14, Cf15, Cf16, Cf17, Cf18, Cf19,
-    Cf20,
+    Cf20, Cf25, Cf26,
 }
 impl ConfigRule {
-    pub fn as_str(&self) -> &'static str;   // "CF2" ... "CF20"
+    pub fn as_str(&self) -> &'static str;   // "CF2" ... "CF26"
 }
 impl fmt::Display for ConfigRule { /* as_str */ }
 ```
 
-`ConfigRule` holds the rules that give a `ConfigProblem`. The other rule ids of the module are not values: `CF1` and `CF21` give a `SyntaxError` ([raw-configuration](./raw-configuration.md)), `CF22` gives a notice ([reserved-sections](./reserved-sections.md)), `CF23` is kept by review, `CF24` is how `validate` reports ([validated-model](./validated-model.md)), and `WL` and `IN` rules give `LocateError` and `InitError`.
+`ConfigRule` holds the rules that give a `ConfigProblem`. `Cf25` is the rule of [validated-model](./validated-model.md#rules). `Cf26` is the rule of [workspace-indexing](../workspace-indexing/service-matching.md#rules) (WV7), defined in the module [README](./README.md#rule-ids). The other rule ids of the module are not values: `CF1` and `CF21` give a `SyntaxError` ([raw-configuration](./raw-configuration.md)), `CF22` gives a notice ([reserved-sections](./reserved-sections.md)), `CF23` is kept by review, `CF24` is how `validate` reports ([validated-model](./validated-model.md)), and `WL` and `IN` rules give `LocateError` and `InitError`.
 
 `SyntaxError` is defined in [raw-configuration](./raw-configuration.md). `LocateError` ([workspace-location](./workspace-location.md)) and `InitError` ([init-files](./init-files.md)) are not wrapped: nothing in this module returns them inside a `ConfigError`, and the command line's [wiring](../command-line/wiring.md) maps each of them to its exit code itself.
 
@@ -70,6 +72,7 @@ None.
 |---|---|---|
 | The file is not valid YAML, or not of the format's shape | `ConfigError::Syntax(SyntaxError)` | `1` |
 | `.workbench/config.yml` does not exist | `ConfigError::Missing { path }`, naming the path | `1` |
+| `.workbench/config.yml` exists and cannot be read | `ConfigError::Unreadable { path, reason }`, naming the path and the reason | `1` |
 | One rule or more is broken | `ConfigError::Invalid(Vec<ConfigProblem>)`, every problem listed on standard error | `1` |
 
 The exit codes are those of [exit-codes](../ground-rules/exit-codes.md); the command line maps each error to its code.
@@ -78,8 +81,8 @@ The exit codes are those of [exit-codes](../ground-rules/exit-codes.md); the com
 
 | Test | Level | Asserts |
 |---|---|---|
-| `config_rule_prints_its_id` | Unit | `ConfigRule::Cf2` prints `CF2`, `ConfigRule::Cf13` prints `CF13`, `ConfigRule::Cf20` prints `CF20` |
-| `every_config_rule_has_a_distinct_id` | Unit | The 19 values of `ConfigRule` give 19 distinct `as_str` values |
+| `config_rule_prints_its_id` | Unit | `ConfigRule::Cf2` prints `CF2`, `ConfigRule::Cf13` prints `CF13`, `ConfigRule::Cf20` prints `CF20`, `ConfigRule::Cf26` prints `CF26` |
+| `every_config_rule_has_a_distinct_id` | Unit | The 21 values of `ConfigRule` give 21 distinct `as_str` values |
 | `invalid_keeps_every_problem` | Unit | `ConfigError::Invalid` built from three problems holds the three, in order |
 
 ## Out of scope (deferred)
@@ -94,4 +97,3 @@ The exit codes are those of [exit-codes](../ground-rules/exit-codes.md); the com
 |---|---|
 | The `Display` text of `ConfigError::Missing`, of `ConfigError::Invalid`, and of one `ConfigProblem` (for example `CF6 projects[0].links[0].project: ...`). The sources say only that `Missing` names the path and that a problem names its rule and its field | config-errors, manage-output |
 | The field path of an entry in a map, such as a service under `compose[0].services`: `compose[0].services.billing` is proposed | config-errors |
-| **Blocks coding.** Does `ConfigError` need a variant, such as `ConfigError::Unreadable`, for a file that exists and cannot be read (permissions, not UTF-8)? No source names one | config-errors, loading |

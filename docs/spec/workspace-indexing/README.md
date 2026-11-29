@@ -23,7 +23,7 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 | [networks](./networks.md) | Each network's real name, its node, scope and origin, `Joins` edges; `NetworkNameUnknown`; `CF15` | WN1 to WN7, CF15 | stacks |
 | [service-matching](./service-matching.md) | Which project and binary each service is: `Runs`, `BuiltFrom` or an external service; `CF14`, `CF16` | WV1 to WV9, CF14, CF16 | stacks, service-command-line |
 | [binary-frameworks](./binary-frameworks.md) | The framework-probe port, each binary's framework and app; `FrameworkMismatch`, `EntryCommandMismatch` | WB1 to WB8 | service-matching |
-| [projects-and-binaries](./projects-and-binaries.md) | The workspace, project and binary nodes, each entry file's node and record, `EntryPoint`; `CF17`, `CF19` | WP1 to WP6, CF17, CF19 | binary-frameworks, compose-files |
+| [projects-and-binaries](./projects-and-binaries.md) | The workspace, project and binary nodes, each entry file's node and record, `EntryPoint`; `CF17`, `CF19` | WP1 to WP7, CF17, CF19 | binary-frameworks, compose-files |
 | [links](./links.md) | Declared links as `ConnectsTo`, `Publishes` and `Subscribes`, and the topic and queue nodes; `CF18` | WK1 to WK5, CF18 | stacks, service-matching |
 | [link-network-check](./link-network-check.md) | Checking links against networks; `LinkWithoutSharedNetwork` | WK6 to WK8 | links, networks |
 | [project-checkouts](./project-checkouts.md) | The `Git` port and reading each project's branch and commit from `.git` | WG1 to WG6 | none |
@@ -96,7 +96,7 @@ A compose file or Dockerfile path stored in a node's origin is a `RelPath` from 
 | A Dockerfile is read for one thing | The command line a service runs. Only `FROM`, `ARG`, `ENV`, `ENTRYPOINT` and `CMD` are read. Why: the graph uses nothing else (ADR 0021) |
 | The framework is decided here | Before any code is parsed, from the configuration, then a service's command line, then a probe of the entry file. Why: resolution needs the app to be known (ADR 0015) |
 | Commands are not matched here | This module works out each service's command line and its command words. Matching them to `Command` nodes as `Invokes` edges belongs to [command-matching](../code-indexing/command-matching.md), because commands exist only after the code is parsed (ADR 0020) |
-| Every entry file has a record | The workspace layer gives each binary's entry file a `File` node and a file record with `GrammarUnavailable`. `code-indexing` replaces both when it parses the file. Why: `EntryPoint` needs a target, and F1 needs a record for every `File` node. `web-app`'s `main.ts` keeps its record in Release 1 |
+| Every entry file has a record | The workspace layer gives each binary's entry file a `File` node and a file record with `GrammarUnavailable`. `code-indexing` replaces both when it parses the file. The nodes and records belong to the workspace layer, in `WorkspaceLayer::files`. Why: `EntryPoint` needs a target, and F1 needs a record for every `File` node. `web-app`'s `main.ts` keeps its record in Release 1 |
 | A network shared by several stacks | One `Network` node per known real name, parsed from the first compose entry in stack order that states the name. Why: one node lets one walk cross stacks. Taking the first in stack order gives the ids of the reference output |
 
 ### Tech stack
@@ -196,6 +196,5 @@ Each test names its level: **Unit**, **Store** or **Binary**, as the [ground rul
 | Question | Blocks |
 |---|---|
 | `module_path` (drop a leading `src/`, drop `.py`, `/` to `.`, drop a trailing `.__init__`) is used here to match a command line to an entry, and passed to the probe. It is defined by `code-indexing`, which is built after this module. Should this module own it? | [service-matching](./service-matching.md), [binary-frameworks](./binary-frameworks.md) |
-| `WorkspaceLayer` of [workspace-layer in storage](../storage/workspace-layer.md) holds nodes, edges, warnings and checkouts. The workspace layer also gives file records for the entry files. Does `WorkspaceLayer` gain `files: Vec<FileRecord>`? | [workspace-layer](./workspace-layer.md), [index-workspace-layer](./index-workspace-layer.md) |
 | Under `index --project <id>`, is the workspace layer still rebuilt in full? | [index-workspace-layer](./index-workspace-layer.md) |
 | The text of every warning message except `StackNamedAfterFolder`'s, and of every `ConfigProblem` message this module raises | Each feature that raises one; listed there |

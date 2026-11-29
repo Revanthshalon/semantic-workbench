@@ -21,13 +21,13 @@ pub struct StatusReport {
 pub async fn status<S: GraphStore, F: Files>(ctx: &QueryContext<S, F>) -> Result<Answer<StatusReport>, QueryError>;
 ```
 
-`Counts { nodes, edges, files }` and the `meta`, `checkouts`, `warnings` and `files` reads are the store's ([store-port](../storage/store-port.md)). The changed files and moved projects are in the answer's `freshness` ([freshness](./freshness.md)). `Warning` and `ProjectCheckout` are [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md)'.
+`Counts { nodes, edges, files }` and the `meta`, `checkouts`, `warnings` and `files` reads are the store's ([store-port](../storage/store-port.md)). The changed and new files are in the answer's `freshness` ([freshness](./freshness.md)). `Warning` and `ProjectCheckout` are [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md)'.
 
 ## Rules
 
 | Id | Rule | Enforced |
 |---|---|---|
-| QY52 | `status` reports `indexed_at`, the counts of nodes, edges and files, every project's checkout, every warning of the last index and every file that failed to parse. The changed files and moved projects are its freshness | Command |
+| QY52 | `status` reports `indexed_at`, the counts of nodes, edges and files, every project's checkout, every warning of the last index and every file that failed to parse. The changed and new files are its freshness | Command |
 | QY53 | When `store.meta().indexed_at` is `None`, `status` returns an `Answer` whose report has `indexed_at == None`, zero counts and empty lists, and no error. The command line prints "Not indexed yet". How `status` gets a store when the store file does not exist is owned by [wiring](../command-line/wiring.md) | Command |
 
 ## Behaviour

@@ -55,7 +55,7 @@ The command tree turns the words of a command line into one typed `Command`, wit
 | `node` | `<node>` | text: a node id, or `<scope>:<qualified name>` ([queries/node-ref](../queries/node-ref.md)) | |
 | `node` | `--no-source` | switch | off |
 | `node` | `--file` | `<project>:<path>` | |
-| `node` | `--offset` | `u32` | *queries* |
+| `node` | `--offset` | `u32`, a 1-based line number | 1, minimum 1, *queries* |
 | `node` | `--limit` | `u32`, lines | 2,000, *queries* |
 | `query` | `<text>` | text, required | |
 | `query` | `--kind` | a node kind's storage name ([graph-model/node-kinds](../graph-model/node-kinds.md)), such as `class`, `route`, `command`, or `*` | `*`: no filter |
@@ -228,4 +228,4 @@ A usage error ends with `Outcome::Usage` and exit code `2`, and `workbench` with
 | `impact --tests` with `--depth`: `tests_to_run` takes no depth. Owner to choose: a usage error (exit `2`), or accepted and ignored | CL5 |
 | `files --failed --unreached` together: an intersection (failed files no root reaches), a usage error, or one of them wins? `files` takes a status filter and `unreached: bool` separately | `files` parsing, [wiring](./wiring.md) |
 | Does `--project` on `index` accept `*`? The sources give `*` only for `query`, `explore` and `files` | CL3 |
-| The value of the `neighbors --direction` default, which [wiring](./wiring.md) applies, and of `node --offset`, are not in the usage guide; drafts give `both` and `0`. [queries/budgets](../queries/budgets.md) must state them | Help text of `neighbors` and `node`, CL47 of wiring |
+| The value of the `neighbors --direction` default, which [wiring](./wiring.md) applies, is not in the usage guide; the draft gives `both`. [queries/budgets](../queries/budgets.md) must state it | Help text of `neighbors`, CL47 of wiring |

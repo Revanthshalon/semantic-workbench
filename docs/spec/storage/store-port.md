@@ -63,7 +63,7 @@ pub trait IndexWriter {
 | `FileFilter` | `{ pub project: Option<ProjectId>, pub status: Option<ParseStatus> }` | Narrows `files` and `unreached_files` |
 | `FileRef` | `{ pub project: ProjectId, pub path: RelPath }` | One file of one project. `Hash` too |
 | `ParsedFile` | `{ pub record: FileRecord, pub nodes: Vec<Node>, pub edges: Vec<Edge>, pub unresolved: Vec<UnresolvedReference>, pub call_sites: Vec<CallSite>, pub bindings: Vec<Binding>, pub returns: Vec<Return> }` | What one parse of one file gives |
-| `WorkspaceLayer` | `{ pub nodes: Vec<Node>, pub edges: Vec<Edge>, pub warnings: Vec<Warning>, pub checkouts: Vec<ProjectCheckout> }` | What the workspace layer of one index gives |
+| `WorkspaceLayer` | `{ pub nodes: Vec<Node>, pub edges: Vec<Edge>, pub warnings: Vec<Warning>, pub checkouts: Vec<ProjectCheckout>, pub files: Vec<FileRecord> }` | What the workspace layer of one index gives. `files` holds one record for each binary's entry `File` node: five for Acme Shop |
 | `Analysis` | `{ pub flow_edges: Vec<Edge>, pub flow_resolved: Vec<ReferenceId>, pub inferred: Vec<InferredType>, pub reach: Vec<Reach>, pub route_paths: Vec<RoutePath>, pub requests: Vec<Edge>, pub unmatched_http_calls: Vec<UnmatchedHttpCall>, pub messages: Vec<Edge>, pub unmatched_messages: Vec<UnmatchedMessage>, pub payloads: Vec<MessagePayload>, pub invokes: Vec<Edge>, pub warnings: Vec<Warning> }` | The results of stage 2. `messages` holds the `Sends` and `Receives` edges |
 | `Counts` | `{ pub nodes: u64, pub edges: u64, pub files: u64 }` | `Copy` |
 | `StoreMeta` | `{ pub format_version: u32, pub workbench_version: String, pub indexed_at: Option<String> }` | The `meta` values ([format-version](./format-version.md)) |

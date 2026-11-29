@@ -50,7 +50,7 @@ pub async fn file<S: GraphStore, F: Files>(
 ) -> Result<Answer<FileView>, QueryError>;
 ```
 
-`NodeDetails` has no `None` variant ([graph-model's enum rules](../graph-model/README.md#how-the-types-are-written)); a kind with nothing more to show gets `Plain`. `Root`, `InferredType` and `RoutePath` are [analysis-records](../graph-model/analysis-records.md)'; `Framework` and `FrameworkSource` are [node-data](../graph-model/node-data.md)'s. The stage 2 reads are [reading-analysis](../storage/reading-analysis.md)'s. `file`'s `limit` is 2,000 lines by default, 1 to 2,000 ([budgets](./budgets.md)).
+`NodeDetails` has no `None` variant ([graph-model's enum rules](../graph-model/README.md#how-the-types-are-written)); a kind with nothing more to show gets `Plain`. `Root`, `InferredType` and `RoutePath` are [analysis-records](../graph-model/analysis-records.md)'; `Framework` and `FrameworkSource` are [node-data](../graph-model/node-data.md)'s. The stage 2 reads are [reading-analysis](../storage/reading-analysis.md)'s. `file`'s `offset` is a 1-based line number, default 1, minimum 1 ([QY56](./budgets.md#rules)); its `limit` is 2,000 lines by default, 1 to 2,000 ([budgets](./budgets.md)).
 
 ## Rules
 
@@ -111,6 +111,7 @@ pub async fn file<S: GraphStore, F: Files>(
 | `node_with_missing_file_gives_details_and_no_error` | Unit | A node whose file was deleted gives its details and a `Missing` block (QY24) |
 | `file_view_lists_its_nodes` | Unit | `worker.py` holds `send_invoice` (QY26) |
 | `file_view_respects_offset_and_limit` | Unit | Lines 2 and 3 of the file for `offset 2, limit 2` (QY26) |
+| `file_view_with_no_offset_starts_at_line_one` | Unit | `offset = None` gives the same lines as `offset = Some(1)`, starting at line 1 ([QY56](./budgets.md#rules)) |
 
 ## Out of scope (deferred)
 
@@ -126,5 +127,4 @@ pub async fn file<S: GraphStore, F: Files>(
 | Whether a node view's direct callers and callees have a limit, and which | QY24 on a node with many callers |
 | Which variant a `Method` gets (`Function` or `Code`), and which a `Class` gets | `details` for methods and classes |
 | Whether `file`'s view is cut by `explore`'s per-file character budget as well as by lines | `file` on long lines |
-| `file`'s default `offset` ([budgets](./budgets.md)) | `file` with no offset |
 | The order of `nodes` in a `FileView`, and of each list inside `NodeDetails` | QY3 for this feature |

@@ -64,6 +64,8 @@ Both give a `SyntaxError` from `parse`, not a `ConfigProblem`.
 
 ## Behaviour
 
+**Values are read as text.** A field whose value must come from a list (`language`, `dependency_manager`, `framework`, `scope`, `via`, `role`, `provider`) or be a path (`RelPath`) is a `String` in the raw model, so a wrong value never gives a `SyntaxError`. `validate` checks it ([CF25](./validated-model.md#rules)).
+
 **The smallest configuration parses.**
 
 ```yaml

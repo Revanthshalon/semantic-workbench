@@ -65,7 +65,6 @@ None.
 
 | Question | Blocks |
 |---|---|
-| Owner decision: the configuration guide treats a network with no real name as private to its stack, so two services of that stack share it, as WK6 says. The other source requires two services to share a network with a known real name, under which they would not. Which holds? | WK6, `rule_wk6_same_stack_unknown_network_is_shared` |
 | Is a link from a project, with no `binary`, checked? Against which services: every service built from the project? | WK6 |
 | Is a link to a `project` target checked? | WK6 |
 | When several services run the source binary, must every one share a network with the target, or is one enough as WK6 says? | WK6 |

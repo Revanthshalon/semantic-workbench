@@ -89,7 +89,7 @@ The values of each tool's `inputs` belong to [graph-tools](./graph-tools.md).
 
 | Id | Rule | Enforced |
 |---|---|---|
-| UM1 | The manual is one JSON object with exactly three fields: `utcp_version`, `manual_version` and `tools`. `tools` is an array with one object per tool, in the order of the list given to `build_manual` | Command |
+| UM1 | The manual is one JSON object with exactly three fields: `utcp_version`, `manual_version` and `tools`. It has no top-level name, as in the UTCP shape. `tools` is an array with one object per tool, in the order of the list given to `build_manual` | Command |
 | UM2 | `utcp_version` is `FORMAT_VERSION`, `"1.0.1"`. `manual_version` is the version of `workbench`, from `Cargo.toml` (`CARGO_PKG_VERSION`) | Command |
 | UM3 | Each tool object has exactly the fields `name`, `description`, `inputs`, `tags` and `tool_call_template`. `tags` is `["workbench", "graph"]`. There is no `outputs` field | Command |
 | UM4 | `tool_call_template` is `{"call_template_type": "cli", "commands": [...]}` with exactly one command object, and that object has `"append_to_final_output": true`, always written out because the UTCP pages disagree on its default | Command |
@@ -148,7 +148,6 @@ None.
 |---|---|
 | The field names `utcp_version`, `manual_version`, `tools`, `inputs`, `tags`, `tool_call_template`, `call_template_type`, `commands`, `append_to_final_output` come from the examples on the UTCP pages, not from a schema. Check each against the UTCP specification and the chosen client (TO_REFINE) | UM1 to UM4 |
 | Is `1.0.1` the UTCP version to target? It is the version of the UTCP intro example (TO_REFINE) | UM2 |
-| Does the manual carry a name at the top level? The sources disagree: the old build plan names the manual `workbench` with the version of `Cargo.toml` (its test `manual_names_workbench_and_its_version`), while the manual shape in [utcp-manual.md](../../utcp-manual.md) has no name field. Owner decision. UM1 follows the shape until it is made | UM1 |
 | What clients use `tags` for (TO_REFINE) | UM3 |
 | Whether clients need `outputs`. It is left out (TO_REFINE) | UM3 |
 | Whether the chosen client ignores a field it does not know (TO_REFINE) | UM3 |

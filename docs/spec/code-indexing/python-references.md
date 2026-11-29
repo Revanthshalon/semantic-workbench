@@ -32,7 +32,7 @@ References are built with `UnresolvedReference::new(from, name, kind, site)` ([u
 | Id | Rule | Enforced |
 |---|---|---|
 | PR1 | Each reference has `from` (the node the reference appears in, or the `File` at module level), the name as written, its kind and its site. Code in a lambda, comprehension or generator expression belongs to the node around it. A decorator's own calls, and a class's base expressions, belong to the node around the decorated definition | Indexer |
-| PR2 | An `import` statement gives one `Imports` reference per name it binds, from the `File`, at the statement's site. `import a.b` is named `a.b`. `from a import b` is named `a.b`. Its data is `specifier` (the module as written, with leading dots, then `.` and the name), `alias` (the `as` name, or none) and `type_only` | Indexer |
+| PR2 | An `import` statement gives one `Imports` reference per name it binds, from the `File`, at the statement's site. An `import` inside a function gives its reference from the `File` too, like any import, and the name it binds is also usable inside that function. `import a.b` is named `a.b`. `from a import b` is named `a.b`. A relative import is named by its absolute target: the package is the module itself for an `__init__.py`, else the module without its last part, and each dot after the first drops one more part, so `from ..models import Invoice` in `pkg/sub/mod.py` is named `pkg.models.Invoice`. Its data is `specifier` (the module as written, with leading dots, then `.` and the name: `..models.Invoice`), `alias` (the `as` name, or none) and `type_only` | Indexer |
 | PR3 | `from x import *` gives one `Imports` reference named the module `x`, with `specifier` the module as written. It binds no names | Indexer |
 | PR4 | An import inside `if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:` has `type_only: true`. Every other import has `type_only: false` | Indexer |
 | PR5 | A call gives a `Calls` reference named the callee's source text: `process`, `self.repo.save`, `models.Invoice`, `TestClient(app).get`. Its site is the start of the call, except when the callee is an attribute of something that is not a dotted name, such as `db.query(x).filter`: then the site is the start of the attribute's name | Indexer |
@@ -52,7 +52,7 @@ References are built with `UnresolvedReference::new(from, name, kind, site)` ([u
 |---|---|
 | `import shared_api.models` | `Imports` named `shared_api.models`, `specifier: "shared_api.models"`, from the file |
 | `from shared_api.models import Invoice as Inv` | `Imports` named `shared_api.models.Invoice`, `specifier: "shared_api.models.Invoice"`, `alias: "Inv"`, and an `Import` node `Inv` |
-| `from ..models import Invoice` | `Imports` named `..models.Invoice`, `specifier: "..models.Invoice"` |
+| `from ..models import Invoice` | `Imports` named `pkg.models.Invoice` in `pkg/sub/mod.py`, `specifier: "..models.Invoice"` |
 | `def f(): g()` | `Calls` named `g`, from `f` |
 | `self.total()` | `Calls` named `self.total` |
 | `models.Invoice()` | `Calls` named `models.Invoice` |
@@ -78,7 +78,8 @@ None.
 | `rule_pr1_call_in_a_lambda_belongs_to_the_function` | Unit | `def f(): g = lambda: h()` gives `Calls` `h` from `f` |
 | `rule_pr2_import_module` | Unit | `import shared_api.models` gives one `Imports` named `shared_api.models`, from the file |
 | `rule_pr2_from_import_with_alias` | Unit | `from shared_api.models import Invoice as Inv` gives the name `shared_api.models.Invoice`, `alias == Some("Inv")` |
-| `rule_pr2_relative_import_keeps_its_dots` | Unit | `from ..models import Invoice` gives the name `..models.Invoice` |
+| `rule_pr2_relative_import_is_named_absolute` | Unit | `from ..models import Invoice` in `pkg/sub/mod.py` gives the name `pkg.models.Invoice` and `specifier == "..models.Invoice"`; in `pkg/sub/__init__.py` one dot names `pkg.sub.<name>` |
+| `rule_pr2_import_inside_a_function_is_from_the_file` | Unit | `def f(): import json` gives `Imports` named `json` from the file, and `json.dumps(x)` in `f` is still resolved through it |
 | `rule_pr3_star_import_gives_one_reference` | Unit | `from shared_api.models import *` gives one `Imports` named `shared_api.models` |
 | `rule_pr4_type_checking_import_is_type_only` | Unit | An import under `if TYPE_CHECKING:` has `type_only == true`; one outside has `false` |
 | `rule_pr5_call_inside_a_function` | Unit | `def f(): g()` gives `Calls` named `g`, from `f` |
@@ -108,6 +109,4 @@ None.
 
 | Question | Blocks |
 |---|---|
-| Owner decision: how is a relative import named? The reference output names it by its absolute target (`from ..models import x` in `pkg.sub.mod` gives `pkg.models.x`), while the earlier design names it with its dots and makes it absolute at resolution. The name is hashed into the reference id. Reviewer's recommendation: the absolute target is the name and `specifier` keeps the dots; RS3 would then move into PR2, and `rule_pr2_relative_import_keeps_its_dots` becomes `rule_pr2_relative_import_is_named_absolute` | `rule_pr2_relative_import_keeps_its_dots`, ids of relative imports |
 | How the `Overrides` reference is named and placed is not given; this spec uses the method's name at the method's site | `rule_pr13_method_of_a_subclass_gives_overrides` |
-| Owner decision: does an `import` inside a function give an `Imports` reference? python-parsing.md's references table gives every `import` an `Imports` edge from the `File`; the reference output (`stage1.py`) gives none and treats the bound name as a local of the function | PR2 for function-level imports |

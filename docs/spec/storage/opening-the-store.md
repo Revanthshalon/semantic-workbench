@@ -21,7 +21,9 @@ impl SqliteStore {
     /// For every query. Never creates, changes or writes the file.
     pub async fn open_for_reading(path: &Path) -> Result<Self, StoreError>;
     /// For `index`. Creates the file and the schema of format 1 when the file does not exist.
-    pub async fn open_for_writing(path: &Path) -> Result<Self, StoreError>;
+    /// `force` skips the format check ([format-version](./format-version.md)). A file that is
+    /// not SQLite is refused even with `force`.
+    pub async fn open_for_writing(path: &Path, force: bool) -> Result<Self, StoreError>;
 }
 impl GraphStore for SqliteStore { type Writer = SqliteWriter; /* ... */ }
 ```

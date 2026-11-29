@@ -25,7 +25,7 @@ A stack is all the services that run together under one Compose name, from one c
 
 | Field | Default | Meaning |
 |---|---|---|
-| `files` | the files found in the project root | The stack's compose files, inside the project, relative to it, in the order Docker is given them. A file outside the project, with a leading `..`, is refused; under which rule is the owner decision in [validated-model](./validated-model.md#open-questions) |
+| `files` | the files found in the project root | The stack's compose files, inside the project, relative to it, in the order Docker is given them. A file outside the project, with a leading `..`, is refused ([CF25](./validated-model.md#rules)) |
 | `name` | the `name` in the files, else the first file's folder name | As for a shared stack |
 | `networks` | none | As for a shared stack |
 | `services` | none | Service name → `{binary}`. The project is implied |

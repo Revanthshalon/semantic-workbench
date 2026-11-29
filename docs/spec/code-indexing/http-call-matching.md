@@ -116,7 +116,6 @@ None.
 
 | Question | Blocks |
 |---|---|
-| `fetch_invoice`'s path holds its own parameter `invoice_id`. Whether its `Requests` edge starts at `fetch_invoice` (as python-parsing.md's Acme answer says) or at its caller `add_entry` depends on [flow-text](./flow-text.md)'s open question on when text is carried | `acme_http_matches` |
 | `HttpCallWithoutLink` is raised once per matched call; is it raised once per caller and route, or per call site, when one function calls the same route twice? | HT12 counts |
 | How is a method's text turned into an `HttpMethod`: is `"post"` the same as `"POST"`? python-parsing.md says only "the first argument of `request(...)` when that is text" | HT2 |
 | Do `websocket_connect(path)` on a `TestClient` and `ws_connect(url)` on an `aiohttp.ClientSession` have method `Websocket`? python-parsing.md says only that `websockets.connect` is matched to `WEBSOCKET` routes | HT2 for those calls |

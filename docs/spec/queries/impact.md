@@ -46,7 +46,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 |---|---|---|
 | QY30 | Through the code: walk inwards from the node, to `depth`, over `Calls`, `Imports`, `Extends`, `Implements`, `References`, `Instantiates`, `Overrides`, `Decorates`, `TypeOf`, `Returns`, `Handles` (a handler to its routes and commands), `Mounts` (a route or router to what mounts it), `Injects` (a provider to the routes, providers, tests and fixtures that use it) and `Requests` (a route to the code that calls it over HTTP, in any project) | Command |
 | QY31 | `depth` limits only the code part. The steps through what runs are always followed in full | Command |
-| QY32 | The binaries that run a node, for the start node and every node the code part reached, are its reach records with a binary root. A node with no reach record falls back to every binary of its project, and its entry has `fallback == true` | Command |
+| QY32 | The binaries that run a node, for the start node and every node the code part reached, are its reach records with a binary root. The step from a file to a binary that runs it is `ImpactStep::ReachedBy { root }`, built from that reach record; it holds for any file the binary runs, an entry file or not. A node with no reach record falls back to every binary of its project, and its entry has `fallback == true` | Command |
 | QY33 | A binary's services are those that `Runs` it. When the walk reached the binary through a `Command`, only the services that `Invokes` that command, and those that run the binary with no command words | Command |
 | QY34 | A node with a `Sends` edge to a topic or queue reaches every node with a `Receives` edge from the same topic or queue, in any project. The step is a `CrossesTopic` step | Command |
 | QY35 | From each binary, the declared links are followed: the topics and queues it `Publishes`, and from each the binaries and projects that `Subscribes`; and the binaries and projects that `ConnectsTo` one of its services or its project | Command |
@@ -60,7 +60,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 
 1. Class `Invoice` is the start.
 2. `Imports` edges, inwards, reach files of `billing-api` and `ledger-api`, among them billing's `worker.py` and `api.py` (QY30). Each step's provenance is `TreeSitter`.
-3. Their reach records give Binary `worker` and Binary `api` (QY32). Both files are the binaries' entry files, so the walk of the graph model reaches the binaries over `EntryPoint`; how this step shows in the chain is an open question.
+3. Their reach records give Binary `worker` and Binary `api` (QY32). The step shows as `ReachedBy { root }`, not as the `EntryPoint` edge, so it is the same for an entry file and for any other file a binary runs (QY32).
 4. Binary `worker` `Publishes` Topic `kafka/invoice.created` (QY35). Its provenance is `Declared`.
 5. Binary `consumer` of `ledger-api` `Subscribes` to the topic (QY35).
 6. Binary `api` is run by Service `api` of stack `billing-api` (QY33), which Binary `admin` of `web-app` `ConnectsTo` (QY35).
@@ -99,7 +99,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 | Test | Level | Asserts |
 |---|---|---|
 | `invoice_reaches_all_four_projects` | Unit | `by_project` has `shared-api`, `billing-api`, `ledger-api` and `web-app` (QY37) |
-| `the_six_steps_of_the_graph_model_walk_are_present` | Unit | **Blocked** by the first open question. The chain to Binary `consumer` is `Imports`, `ReachedBy(worker)`, `Publishes`, `Subscribes`; the chain to Binary `admin` ends in `Runs`, `ConnectsTo` (QY32, QY35, QY36). Under option B the step after `Imports` is the `EntryPoint` edge instead |
+| `the_six_steps_of_the_graph_model_walk_are_present` | Unit | The chain to Binary `consumer` is `Imports`, `ReachedBy(worker)`, `Publishes`, `Subscribes`; the chain to Binary `admin` ends in `Runs`, `ConnectsTo` (QY32, QY35, QY36) |
 | `each_step_carries_its_provenance` | Unit | The `Imports` step's edge is `TreeSitter`; the `Publishes` step's edge is `Declared` (QY36) |
 | `depth_limits_only_the_code_part` | Unit | With `depth = 1`, a caller of a caller is absent, and `consumer` is still present (QY31) |
 | `handler_change_names_its_route_and_only_the_api_service` | Unit | `get_invoice`: the route, Binary `api`, Service `api` of stack `billing-api`; not `worker` (QY30, QY33) |
@@ -126,7 +126,6 @@ pub async fn impact<S: GraphStore, F: Files>(
 
 | Question | Blocks |
 |---|---|
-| Owner decision: how the step from a file to its binary shows in a chain. Option A, this spec's proposal: a `ReachedBy { root }` step from the reach record, giving `Imports`, `ReachedBy(worker)`, `Publishes`, `Subscribes`. Option B: the `EntryPoint` edge, as step 3 of the walk in graph-model.md and the roadmap's "all six steps" read, giving `Imports`, `EntryPoint`, `Publishes`, `Subscribes`, with `ReachedBy` only where the file is no entry | `the_six_steps_of_the_graph_model_walk_are_present`, `ImpactStep` |
 | Where a node in a `Stack` or `Workspace` scope, such as Service `api` of stack `billing-api` or Topic `kafka/invoice.created`, is grouped, since entries are grouped by project | `ProjectImpact`'s key, QY37 |
 | Which chain an entry keeps when a node is reached several ways (shortest, first found) | QY37, QY3 |
 | What a `Module` root means for QY32: which binaries run a node reached only from a named module | QY32 for named modules |

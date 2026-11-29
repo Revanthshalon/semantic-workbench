@@ -60,13 +60,13 @@ A configuration `services` mapping is defined in [stacks of configuration](../co
 | WV4 | When neither the mapping nor the build target names a binary, the service runs the binary of its project whose entry its program runs, with the provenance of its command line: `Module(m)` matches an entry whose module path is `m` or `m.__main__`; `File(p)` and `AppFile(p)` an entry equal to `p`; `Script` the module before the `:` of its target, as `Module`; `App { module, .. }` an entry whose module path is `module` | Indexer |
 | WV5 | A service whose project is known and whose binary is not is `BuiltFrom` the project: with `Declared` when the mapping named the project, else `Compose` | Indexer |
 | WV6 | A service with no build context and no mapping is `External` | Indexer |
-| WV7 | A service with no mapping whose build context holds `${` cannot be matched. It gives a `ConfigProblem` that names the service and says to map it under `services` | Indexer |
+| WV7 | A service with no mapping whose build context holds `${` cannot be matched. It gives a `ConfigProblem` with `ConfigRule::Cf26` that names the service and says to map it under `services` | Indexer |
 | WV8 | A service gives a `Service` node, and an external service an `ExternalService` node: `Parsed` from its location with `ParsedFrom::Compose`, in its stack's `Stack` scope, with its compose name as name and qualified name | Indexer |
 | WV9 | `Runs` gives a `Runs` edge from the service to the binary, and `BuiltFrom` a `BuiltFrom` edge from the service to the project, each with the role's provenance | Indexer |
 | CF14 | Every key under a stack's `services` in the configuration is a service in that stack's files. A key that is not gives a `ConfigProblem` with `ConfigRule::Cf14` | Indexer |
 | CF16 | A service mapped to a project in a shared stack has that project in the stack's `projects` list. One that does not gives a `ConfigProblem` with `ConfigRule::Cf16` | Indexer |
 
-CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) and [E10](../graph-model/graph-validation.md#edge-rules) hold for what this feature gives.
+CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) and [E10](../graph-model/graph-validation.md#edge-rules) hold for what this feature gives.
 
 ## Behaviour
 
@@ -87,7 +87,7 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 
 **A project only.** A service built from `../billing-api` with target `debug`, no binary named `debug`, and a command line that runs no binary's entry, is `BuiltFrom` `billing-api` with `Compose` (WV5).
 
-**A variable context.** `build: ${SRC}/api` with no mapping gives one `ConfigProblem` naming the service (WV7). With a mapping, the mapping is used.
+**A variable context.** `build: ${SRC}/api` with no mapping gives one `ConfigProblem` with `ConfigRule::Cf26`, naming the service (WV7). With a mapping, the mapping is used.
 
 **Wrong keys.** A mapping key `billing` in a stack whose files have no service `billing` breaks CF14. A shared-stack mapping to `web-app` when the stack's `projects` are `[billing-api, ledger-api]` breaks CF16.
 
@@ -109,7 +109,7 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 | `rule_wv4_module_matches_a_package_main` | Unit | `python -m tool` matches an entry `src/tool/__main__.py` |
 | `rule_wv5_no_binary_gives_built_from` | Unit | `BuiltFrom` with `Compose`; with a project-only mapping, `BuiltFrom` with `Declared` |
 | `rule_wv6_kafka_and_postgres_are_external` | Unit | `External` |
-| `rule_wv7_build_context_with_a_variable_needs_a_mapping` | Unit | A problem that names the service and says to map it under `services` |
+| `rule_wv7_build_context_with_a_variable_needs_a_mapping` | Unit | One problem, `ConfigRule::Cf26`, that names the service and says to map it under `services` |
 | `rule_wv8_service_nodes` | Unit | Through `build_workspace_layer`: the six service and external service nodes with the ids and spans above |
 | `rule_wv9_runs_edges` | Unit | Through `build_workspace_layer`: four `Runs` edges, with `Compose`, `Compose`, `Dockerfile` and `Compose` for billing `api`, billing `worker`, ledger `api` and ledger `consumer`; no `BuiltFrom` |
 | `rule_cf14_unknown_service_key` | Unit | One problem, `ConfigRule::Cf14` |
@@ -125,7 +125,6 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 
 | Question | Blocks |
 |---|---|
-| The `ConfigRule` of the problem of WV7: no rule of the configuration guide covers it. Does `configuration` add one (the next free is `CF25`)? | WV7 |
 | A build context that is the folder of no listed project, with no mapping: an external service, or a problem? | WV2 |
 | Two binaries of one project whose entries both match the program | WV4 |
 | Does `File(p)` compare `p` with the entry as written, given that a command line's path is inside the image, under its `WORKDIR`? | WV4 |

@@ -33,8 +33,7 @@ The class kinds are `Class`, `Protocol`, `Enum` and `TypeAlias`. The callable ki
 | Id | Rule | Enforced |
 |---|---|---|
 | RS1 | A name seen from a node inside a function is first looked up in that function's scope. When its first part is a parameter of the function, it resolves only through the parameter's class ([receiver-resolution](./receiver-resolution.md), [flow-types](./flow-types.md)); when its first part is a name bound in the function, it resolves only through that binding ([RS19](./receiver-resolution.md)). Otherwise it stays unresolved; the lookup does not go on to imports. python-parsing.md leaves parameters, names assigned more than once and loop targets to 2b, and every other receiver of unknown type unresolved (Stage 2a; Resolution, beyond step 5) | Indexer |
-| RS2 | Any other name is looked up in this order, and the first hit wins and names the edge's `resolved_by`: (1) a name the file imported, then the rest of the dotted name below its target: `Import`; (2) `self.<name>...`: a member of the class around the reference: `SelfMember`; (3) a definition in the same file: `SameFile`; (4) the whole name as a qualified name in the project: `Project`; (5) another project ([cross-project-imports](./cross-project-imports.md)) | Indexer |
-| RS3 | A relative import is made absolute from the importing file's module name before lookup: the package is the module itself for an `__init__.py`, else the module without its last part; each dot after the first drops one more part | Indexer |
+| RS2 | Any other name is looked up in this order, and the first hit wins and names the edge's `resolved_by`: (1) a name the file imported (a relative import is already absolute, [PR2](./python-references.md)), then the rest of the dotted name below its target: `Import`; (2) `self.<name>...`: a member of the class around the reference: `SelfMember`; (3) a definition in the same file: `SameFile`; (4) the whole name as a qualified name in the project: `Project`; (5) another project ([cross-project-imports](./cross-project-imports.md)) | Indexer |
 | RS4 | An `Imports` reference resolves to the definition its dotted name names, or to the module's `File` when the name is a module. Its `resolved_by` is `Project` within the project and `CrossProject` across projects. A star import gives one `Imports` edge to the module's `File` and binds no names, so calls to names it brought in stay unresolved | Indexer |
 | RS5 | When several nodes of the same file share the qualified name, the reference resolves to the one with the highest ordinal, the last in reading order. This applies within a file; nodes of different files never share a qualified name and a scope | Indexer |
 | RS6 | A `Calls` reference that resolves to a class kind gives an `Instantiates` edge. One that resolves to a callable kind, a `Variable`, a `Constant` or a `Field` gives a `Calls` edge. Any other target leaves it unresolved | Indexer |
@@ -53,7 +52,7 @@ The class kinds are `Class`, `Protocol`, `Enum` and `TypeAlias`. The callable ki
 | `u.helper()` after `import pkg.util as u` | `Calls` to `pkg.util.helper`, `Import` |
 | `self.total()` in a method of `Invoice` | `Calls` to `Invoice.total`, `SelfMember` |
 | `Invoice()` after the import | `Instantiates`, `Import` |
-| `..models.Invoice` from `pkg.sub.mod` | `Imports` to `pkg.models.Invoice` |
+| `pkg.models.Invoice` (written `..models.Invoice` in `pkg.sub.mod`) | `Imports` to `pkg.models.Invoice` |
 | `f()` with two `f` | ends at ordinal 1 |
 | `requests.get(...)` | unresolved: `requests` is not in the workspace |
 
@@ -75,7 +74,6 @@ None. A reference that cannot be resolved stays unresolved.
 | `rule_rs2_call_through_an_alias` | Unit | `import pkg.util as u` then `u.helper()` ends at `pkg.util.helper` |
 | `rule_rs2_self_method_call` | Unit | Ends at the method of the same class, `SelfMember` |
 | `rule_rs2_project_qualified_name` | Unit | `pkg.util.helper()` with no import ends at it, `Project` |
-| `rule_rs3_relative_import_resolves` | Unit | From `pkg.sub.mod`, `..models.Invoice` ends at `pkg.models.Invoice` |
 | `rule_rs4_import_of_a_module_ends_at_its_file` | Unit | `import pkg.util` ends at `File` `src/pkg/util.py`, `Project` |
 | `rule_rs4_star_import_gives_one_edge_to_the_file` | Unit | An `Imports` edge to the `File`, and a later call to a starred name stays unresolved |
 | `rule_rs5_last_definition_wins` | Unit | Of two functions named `f`, the edge ends at ordinal 1 |

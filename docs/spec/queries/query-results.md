@@ -17,10 +17,7 @@ Every query returns the same envelope: `Answer<T>`, holding the plain result, th
 pub struct Answer<T> { pub result: T, pub freshness: Freshness, pub truncated: Option<String> }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct Freshness { pub indexed_at: Option<String>, pub changed_files: u64, pub moved_projects: Vec<MovedProject> }
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct MovedProject { pub project: ProjectId, pub indexed_commit: Option<String>, pub current_commit: Option<String> }
+pub struct Freshness { pub indexed_at: Option<String>, pub changed_files: u64, pub new_files: u64 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Location {
@@ -32,12 +29,14 @@ pub struct Location {
 #[derive(Debug)]
 pub struct QueryContext<S, F> { pub store: S, pub files: F, pub roots: ProjectRoots }
 
-/// Each project's folder on disk, built from the configuration.
+/// Each project's folder on disk and its `exclude` patterns, built from the configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectRoots(/* private */);
 impl ProjectRoots {
-    pub fn new(roots: Vec<(ProjectId, PathBuf)>) -> ProjectRoots;
+    pub fn new(roots: Vec<(ProjectId, PathBuf, Vec<String>)>) -> ProjectRoots;
     pub fn get(&self, project: &ProjectId) -> Option<&Path>;
+    pub fn exclude(&self, project: &ProjectId) -> &[String];
+    pub fn projects(&self) -> Vec<ProjectId>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -57,7 +56,7 @@ impl Location { pub fn of(node: &Node) -> Location; }
 | `Answer::truncated` | `None` for a complete answer. Otherwise a note of what the budget left out ([QY2](#rules)) |
 | `Freshness::indexed_at` | `indexed_at` from the store's `StoreMeta`: ISO 8601 text in UTC; `None` when the store was never indexed |
 | `Freshness::changed_files` | How many recorded files have changed or are gone since the index ([freshness](./freshness.md)). The count stands for the list of changed files: an answer says how many, not which |
-| `Freshness::moved_projects` | The projects whose checkout is on another commit than at the index |
+| `Freshness::new_files` | How many files on disk, in the project folders and not skipped as `index` skips them, have no record: new since the index ([freshness](./freshness.md)) |
 | `Location::path`, `line` | The file and first line of a parsed node, from its `Origin::Parsed` span; `None` for a declared node |
 
 `NotFound` and `Ambiguous` come from the sources. `Store`, `Files` and the field name `asked` are **Proposed** by this spec: the sources say a store error and a file error reach the caller, but name no variant.
@@ -82,7 +81,7 @@ The result types, each defined by the feature that returns it:
 
 | Id | Rule | Enforced |
 |---|---|---|
-| QY1 | Every answer carries its freshness: when the graph was indexed, how many files have changed since, and which projects are on another commit | Type |
+| QY1 | Every answer carries its freshness: when the graph was indexed, how many recorded files have changed since, and how many files on disk are new | Type |
 | QY2 | Every answer has a budget. `truncated` is `None` when the answer is complete. When a budget cut it short, `truncated` says so and says what was left out. A use case with a `limit` asks the store for `limit + 1` items; when more than `limit` come back it keeps the first `limit` and `truncated` is `more than <limit> <items>`, such as `more than 20 callers`. It does not count the exact total | Command |
 | QY3 | Results are ordered, so the same question on the same graph and the same files gives an equal answer | Command |
 | QY4 | A question that matches nothing gives an empty result that says so, not an error. Only naming a node that does not exist is an error ([QY9](./node-ref.md#rules)) | Command |
@@ -91,7 +90,7 @@ The result types, each defined by the feature that returns it:
 
 ## Behaviour
 
-**A complete answer.** `search` for `Invoice` on Acme Shop returns `Answer { result: SearchResult { matches: [Class Invoice] }, freshness: Freshness { indexed_at: Some(..), changed_files: 0, moved_projects: [] }, truncated: None }` (QY1, QY2).
+**A complete answer.** `search` for `Invoice` on Acme Shop returns `Answer { result: SearchResult { matches: [Class Invoice] }, freshness: Freshness { indexed_at: Some(..), changed_files: 0, new_files: 0 }, truncated: None }` (QY1, QY2).
 
 **A cut answer.** `callers` with `limit 1` on a node with two callers asks for two, returns one call, and `truncated` is `more than 1 callers` (QY2). The plural is fixed, not adjusted to the number.
 
@@ -136,4 +135,3 @@ None.
 |---|---|
 | The `Display` text of each `QueryError` variant | The messages `command-line` prints for a failed query |
 | Whether `QueryError::Store`, `QueryError::Files` and the field `asked` stand as Proposed | The error type's final form |
-| `QueryContext` holds no `Git`, which [freshness](./freshness.md) needs. Owner decision: `QueryContext<S, F, G>` with a `git: G` field, or `Git` passed to each use case as a separate argument | Every use case's final signature |

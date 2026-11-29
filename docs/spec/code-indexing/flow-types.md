@@ -13,7 +13,7 @@ A parameter with no annotation leaves every call on it unresolved: `def process(
 
 ```rust
 // src/use_cases/index/flow.rs
-/// 0 to 100; 0 turns 2b off. The configuration refuses any other value (CF13), so `new` is
+/// 0 to 100; 0 stops carrying types and text across calls (text inside one function is still worked out, FX7). The configuration refuses any other value (CF13), so `new` is
 /// only ever given a validated `analysis.flow_rounds`.
 pub struct FlowRounds(u8);
 impl FlowRounds { pub fn new(n: u8) -> Self; pub fn get(self) -> u8; }

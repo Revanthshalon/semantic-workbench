@@ -118,7 +118,7 @@ Six code edge kinds hold what a web framework does with code, what calls it over
 |---|---|---|---|---|---|
 | `Mounts` | A `Variable` with role `App` or `Router` | A `Variable` with role `App` or `Router`, or a `Route` | `prefix`, optional | The source serves the target, under the prefix. From `include_router`, `mount` and a route decorator on a router or app | Route paths, `node` on a route, reach (downwards), `impact` |
 | `Handles` | A `Route` or a `Command` | A `Function` or `Method` | none | This function runs when the route is called, or when the command is run | Reach, `impact` from a handler to its endpoints and services, `callers` |
-| `Injects` | A `Function`, `Method` or `Route`, or a `Variable` with role `Router` | A `Function`, `Method` or `Class` | none | The framework calls the target and passes the result in, as FastAPI's `Depends` does, and as pytest does with a fixture | Reach, `impact` from a provider to every route that uses it, "which providers does this route use", the tests to run |
+| `Injects` | A `Function`, `Method` or `Route`, or a `Variable` with role `App` or `Router` | A `Function`, `Method` or `Class` | none | The framework calls the target and passes the result in, as FastAPI's `Depends` does, and as pytest does with a fixture | Reach, `impact` from a provider to every route that uses it, "which providers does this route use", the tests to run |
 | `Requests` | A `Function`, `Method` or `File` | A `Route` | `method`, `path` | This code calls the route over HTTP: from another project, or from a test through `TestClient` | Reach, `impact`, the tests to run, API contracts, `node` on a route |
 | `Sends` | A `Function`, `Method` or `File` | A `Topic` or `Queue` | `name` | This code sends messages to the topic or queue | `impact`, event contracts, `node` on a topic |
 | `Receives` | A `Function` or `Method` | A `Topic` or `Queue` | none | This code handles the messages of the topic or queue | `impact`, event contracts, `node` on a topic |
@@ -131,7 +131,7 @@ The `resolved_by` values these kinds must carry are rule [E13](./provenance-and-
 |---|---|---|
 | E1 | A workspace edge connects only the node kinds its row allows in the workspace edge table. `Edge::new` takes the two end nodes, not their ids, so that it can check this | Build |
 | E2 | A workspace edge never starts and ends at the same node | Build |
-| E11 | A framework edge joins only these: `Mounts` from a `Variable` with role `App` or `Router` to such a `Variable` or to a `Route`. `Handles` from a `Route` to a `Function` or `Method`. `Injects` from a `Function`, `Method`, `Route` or `Variable` with role `Router` to a `Function`, `Method` or `Class`. `Requests` from a `Function`, `Method` or `File` to a `Route`. `Handles` may also start at a `Command`. `Sends` from a `Function`, `Method` or `File`, and `Receives` from a `Function` or `Method`, to a `Topic` or `Queue` | Graph |
+| E11 | A framework edge joins only these: `Mounts` from a `Variable` with role `App` or `Router` to such a `Variable` or to a `Route`. `Handles` from a `Route` to a `Function` or `Method`. `Injects` from a `Function`, `Method`, `Route` or `Variable` with role `App` or `Router` to a `Function`, `Method` or `Class`. `Requests` from a `Function`, `Method` or `File` to a `Route`. `Handles` may also start at a `Command`. `Sends` from a `Function`, `Method` or `File`, and `Receives` from a `Function` or `Method`, to a `Topic` or `Queue` | Graph |
 
 ## Behaviour
 
@@ -162,6 +162,7 @@ E1 and E2 are checked by `Edge::new`, defined in [building-edges](./building-edg
 | `rule_e1_accepts_runs_service_to_binary` | Unit | `Runs` from a `Service` to a `Binary` is accepted |
 | `rule_e2_refuses_workspace_loop` | Unit | `DependsOn` from a project to itself is refused with E2. A `Calls` loop (recursion) is accepted |
 | `rule_e11_refuses_handles_from_class` | Unit | Exactly one violation, E11 |
+| `rule_e11_accepts_injects_from_app` | Unit | `Injects` from a `Variable` with role `App` to a `Function` gives no E11 violation |
 | `edge_kind_names_split_19_10` | Unit | `is_code` for 19, `is_workspace` for 10 |
 
 ## Out of scope (deferred)

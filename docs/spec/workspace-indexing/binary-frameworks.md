@@ -55,7 +55,7 @@ pub fn decide_frameworks(input: FrameworkInput<'_>)
 | WB2 | A command line gives an answer only when its program is `App { module, attr }`, which gives `Fastapi` with the app `module.attr`, or `AppFile`, which gives `Fastapi` ([WE9](./service-command-line.md#rules)) | Indexer |
 | WB3 | An app written `module:attr`, in the configuration or a command line, is held as the qualified name `module.attr`: `billing.app:create_app` gives `billing.app.create_app` | Indexer |
 | WB4 | When the winning source gives `Fastapi` with no app, the app is taken from the next source down that gives `Fastapi` with an app. The source stays the winning one | Indexer |
-| WB5 | When the configuration or a command line gives one framework and the probe finds another, or gives `NoFramework` while the probe finds an app, the higher source wins and the index raises one `FrameworkMismatch` whose subject is the binary | Indexer |
+| WB5 | Whenever a lower source disagrees with a higher one, the higher source wins and the index raises one `FrameworkMismatch` whose subject is the binary. The pairs are the configuration against a compose command line, the compose command line against a Dockerfile command line, and any of them against the entry file's probe. A source disagrees when it gives another framework, or when the higher one gives `NoFramework` and a lower one gives a framework | Indexer |
 | WB6 | When a service runs a binary named by the mapping or the build target, and its program is `Module(m)` where `m` is neither the module path of the binary's entry nor that path without its last `.__main__`, the index raises one `EntryCommandMismatch` whose subject is the binary. The configuration's `entry` stays the authority | Indexer |
 | WB7 | The probe runs on the entry file of every binary whose project's language has a `ProbeFramework`, which in Release 1 is Python only, and runs again whenever that file's content hash changes. A TypeScript binary is not probed | Indexer |
 | WB8 | The decided framework and source are held by the binary's node, as `BinaryData { framework, framework_source }` | Indexer |
@@ -80,7 +80,7 @@ No warning: each probe agrees with the higher source.
 
 **Framework only.** `framework: fastapi` with no `app`, and a service running `uvicorn billing.api:app`, gives `Fastapi { app: Some(billing.api.app) }` with `Declared` (WB4).
 
-**Disagreement.** `framework: none` on a binary whose entry builds `app = FastAPI()` gives `NoFramework` with `Declared`, and one `FrameworkMismatch` (WB5).
+**Disagreement.** `framework: none` on a binary whose entry builds `app = FastAPI()` gives `NoFramework` with `Declared`, and one `FrameworkMismatch` (WB5). `framework: angular` on a binary that a compose command line runs as `uvicorn billing.api:app` gives `Angular` with `Declared`, and one `FrameworkMismatch` too (WB5).
 
 **Wrong module.** A service mapped to `consumer`, whose entry is `src/ledger/worker.py`, running `python -m ledger.consumer`, gives one `EntryCommandMismatch` about `consumer` (WB6). When the command line chose the binary ([WV4](./service-matching.md#rules)), it matches the entry by definition and cannot raise this.
 
@@ -101,6 +101,8 @@ None. Disagreements are the warnings of WB5 and WB6.
 | `rule_wb3_app_is_held_as_a_qualified_name` | Unit | `billing.app:create_app` gives `billing.app.create_app` |
 | `rule_wb4_app_comes_from_a_lower_source` | Unit | `framework: fastapi` with no `app`, and a uvicorn command line, gives the command line's app with `Declared` |
 | `rule_wb5_configuration_none_with_an_app_in_the_entry_warns` | Unit | `NoFramework` and one `FrameworkMismatch` about the binary |
+| `rule_wb5_configuration_against_a_compose_command_warns` | Unit | `framework: angular` with a compose command `uvicorn billing.api:app` gives `Angular`, `Declared`, and one `FrameworkMismatch` |
+| `rule_wb5_compose_against_a_dockerfile_warns` | Unit | A compose command that gives no framework answer beside a Dockerfile command that gives `Fastapi`, and a compose command that gives `Fastapi` beside a Dockerfile command that gives none, raise no warning; a compose command and a Dockerfile command that give different frameworks give one `FrameworkMismatch`, and the compose one wins |
 | `rule_wb6_module_command_against_another_entry_warns` | Unit | `python -m ledger.consumer` with entry `src/ledger/worker.py` gives one `EntryCommandMismatch` |
 | `rule_wb7_typescript_binary_is_not_probed` | Unit | With a stub `ProbeFramework` for Python that records its calls, `admin` is never probed |
 | `acme_binaries` | Unit | The five rows of the Acme table, with a stub probe that returns the apps shown; no warning |
@@ -121,6 +123,5 @@ None. Disagreements are the warnings of WB5 and WB6.
 | When several services run one binary and their command lines give different answers, which wins, and is that a warning? | WB1 |
 | When an entry file's content hash is unchanged and the probe does not run again, where does its last result come from: the stored binary node, or a probe record? | WB7 |
 | What app does `fastapi run <path>` give: none, or `app` in that file's module? | WB2 |
-| Owner decision, blocking: is a disagreement between the configuration and a command line a `FrameworkMismatch` too? The capability map and configuration guide say "when they disagree" and "a lower source disagrees with a higher one", which covers it; python-parsing.md and the warning table name only the entry file against a higher source | WB5 |
 | Does `EntryCommandMismatch` also cover `File` and `Script` programs, or only `python -m`? | WB6 |
 | The message texts of `FrameworkMismatch` and `EntryCommandMismatch` | WB5, WB6 |

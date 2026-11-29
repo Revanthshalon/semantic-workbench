@@ -50,6 +50,9 @@ for rec in RECORDS:
     rows, seen = [], set()
     for part in parts:
         for r in part.get(rec, []):
+            if rec == "files":  # a later layer's record for the same file replaces the earlier one
+                rows = [x for x in rows if (x["project"], x["path"]) != (r["project"], r["path"])]
+                seen = {json.dumps(x, sort_keys=True) for x in rows}
             k = json.dumps(r, sort_keys=True)
             if k not in seen:
                 seen.add(k)

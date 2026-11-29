@@ -137,4 +137,3 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | Question | Blocks |
 |---|---|
 | When are two links identical for CF10: every field equal, `note` included, or the same target, kind, name, role and binary whatever the note? | runtime-links |
-| An out-of-list value or a malformed path in `via` or `role`: the owner decision in [validated-model](./validated-model.md#open-questions) | validated-model |

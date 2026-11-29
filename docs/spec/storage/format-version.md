@@ -7,7 +7,7 @@ Depends on: [opening-the-store](./opening-the-store.md)
 
 ## Objective
 
-The store records the version of its schema in `meta`. A newer `workbench` that finds a store of another version refuses it, with a message that says to run `workbench index --force`, instead of migrating it. The store is derived data, so a rebuild is always correct and never loses anything, and migration code would be written and tested for no gain (ADR 0008). When this feature is done, every open checks the version, and a store of any other version, a store with no `meta`, and a file that is not SQLite are all refused the same way.
+The store records the version of its schema in `meta`. A newer `workbench` that finds a store of another version refuses it, with a message that says to run `workbench index --force`, instead of migrating it. The store is derived data, so a rebuild is always correct and never loses anything, and migration code would be written and tested for no gain (ADR 0008). When this feature is done, every open checks the version, and a store of any other version, a store with no `meta`, and a file that is not SQLite are all refused the same way, except that `index --force` can open a store of another version or with no `meta`.
 
 ## Interface
 
@@ -25,6 +25,8 @@ The store records the version of its schema in `meta`. A newer `workbench` that 
 pub const FORMAT_VERSION: u32 = 1;
 ```
 
+`SqliteStore::open_for_writing(path: &Path, force: bool)` takes `force`, which skips the format check ([opening-the-store](./opening-the-store.md)). `open_for_reading` has no `force`.
+
 `GraphStore::meta()` returns these as `StoreMeta { format_version, workbench_version, indexed_at }`. [index-transaction](./index-transaction.md) says when an index writes `workbench_version` and `indexed_at`.
 
 ## Rules
@@ -33,7 +35,7 @@ pub const FORMAT_VERSION: u32 = 1;
 |---|---|---|
 | ST19 | `meta` holds `format_version`, `workbench_version` and `indexed_at`, one row each | Indexer |
 | ST20 | `format_version` is `1`. Any change to the schema raises it | Review |
-| ST21 | A store whose `format_version` is not `1`, a file with no `meta` table or no `format_version` row, and a file that is not SQLite are each refused when opened, with `StoreError::WrongFormat`. There are no migrations: `workbench index --force` drops every table and creates the schema again ([ST31](./index-transaction.md#rules)) | Indexer |
+| ST21 | A store whose `format_version` is not `1`, a file with no `meta` table or no `format_version` row, and a file that is not SQLite are each refused when opened, with `StoreError::WrongFormat`. `open_for_writing(path, true)` skips the check for the first two, and still refuses a file that is not SQLite at all: the user deletes it, and the command line exits `1`. There are no migrations: `workbench index --force` drops every table and creates the schema again ([ST31](./index-transaction.md#rules)) | Indexer |
 
 ## Behaviour
 
@@ -42,6 +44,8 @@ pub const FORMAT_VERSION: u32 = 1;
 **Another version.** A store whose `format_version` is `2` is refused with `StoreError::WrongFormat { found: Some(2) }`. The command line prints that the store was written by another version, and to run `workbench index --force` ([wiring](../command-line/wiring.md)).
 
 **No `meta`, or not SQLite.** A file with no `meta` table, or a text file at the store's path, is refused with `StoreError::WrongFormat { found: None }`.
+
+**`--force`.** `open_for_writing(path, true)` opens a store of format `2`, or one with no `meta`, without the format check. `begin_index(true)` then drops every table and creates the schema again. A file that is not SQLite at all is refused with `WrongFormat { found: None }` even with `force`, and the user deletes it.
 
 **The cost of an upgrade.** An upgrade that changes the format costs one full index. Nothing that cannot be rebuilt from the workspace is kept in the store.
 
@@ -53,7 +57,7 @@ pub const FORMAT_VERSION: u32 = 1;
 |---|---|---|
 | `format_version` is not `1` | `StoreError::WrongFormat { found: Some(n) }`, `store was written by another version` | `n/a` |
 | No `meta` table, or no `format_version` row | `StoreError::WrongFormat { found: None }` | `n/a` |
-| The file is not SQLite | `StoreError::WrongFormat { found: None }` | `n/a` |
+| The file is not SQLite, with or without `force` | `StoreError::WrongFormat { found: None }`. The command line prints it and exits `1`; the user deletes the file | `1` |
 
 ## Success criteria
 
@@ -64,7 +68,8 @@ pub const FORMAT_VERSION: u32 = 1;
 | `store_of_format_2_is_refused` | Unit | After `format_version` is set to `2` by SQL, `open_for_reading` and `open_for_writing` each give `WrongFormat { found: Some(2) }` (ST21) |
 | `store_without_meta_is_refused` | Unit | A SQLite file with only a table `t` gives `WrongFormat { found: None }` (ST21) |
 | `file_that_is_not_sqlite_is_refused` | Unit | A file holding `hello` gives `WrongFormat { found: None }` (ST21) |
-| `force_rebuilds_a_store_of_format_2` | Unit | On that store, `begin_index(true)` then `commit` gives a store that opens, with `format_version` `1` (ST21, ST31) |
+| `force_rebuilds_a_store_of_format_2` | Unit | On that store, `open_for_writing(path, true)`, `begin_index(true)` then `commit` gives a store that opens, with `format_version` `1` (ST21, ST31) |
+| `force_does_not_open_a_file_that_is_not_sqlite` | Unit | A file holding `hello`: `open_for_writing(path, true)` gives `WrongFormat { found: None }` (ST21) |
 
 ## Out of scope (deferred)
 
@@ -76,5 +81,4 @@ pub const FORMAT_VERSION: u32 = 1;
 
 | Question | Blocks |
 |---|---|
-| Owner decision: how `index --force` gets past `WrongFormat`. Option A: `open_for_writing(path: &Path, force: bool)`, where `force` skips the format check. Option B: `open_for_writing` accepts any format, and `begin_index(false)` checks the format and gives `WrongFormat`, while `begin_index(true)` does not. Also: does `--force` replace a file that is not SQLite at all? The sources say only that `--force` "works on a store of another format version" | ST21, the signature of `open_for_writing`, `force_rebuilds_a_store_of_format_2` |
 | What `meta().workbench_version` gives on a store whose schema exists but that no index has committed: empty text, the opening build's version, or an error? `StoreMeta` holds a `String`, not an `Option` | `meta()` on a new store, `new_store_records_format_1` |

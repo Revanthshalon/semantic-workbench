@@ -55,7 +55,7 @@ The GR rules below are standards every module inherits, not features. A feature 
 |---|---|---|
 | GR16 | Before every commit, the three checks under [Commands](#commands) pass. A commit that changes `Cargo.toml` or `Cargo.lock` also passes `cargo deny check` | Review |
 | GR20 | Crates are added to `Cargo.toml` when first needed, with `cargo deny check` passing | Review |
-| GR21 | Commit messages follow Conventional Commits (`type(scope): summary` or `type: summary`, such as `feat(domain): add DomainError and RuleId`). The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`. A change to the examples uses `docs(examples):`. They carry no AI attribution trailers, such as `Co-Authored-By` naming an AI tool | Review |
+| GR21 | Commit messages follow Conventional Commits (`type(scope): summary` or `type: summary`, such as `feat(domain): add DomainError and RuleId`). The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`. A change to the examples uses `docs(examples):` | Review |
 | GR22 | A changed name is changed everywhere | Review |
 | GR24 | A pull request is merged only when every CI job is green, on its own | CI |
 | GR25 | `#![allow(dead_code)]` stays in `src/main.rs` until the command line is wired; wiring removes it. No other `allow(dead_code)` is added | Review |

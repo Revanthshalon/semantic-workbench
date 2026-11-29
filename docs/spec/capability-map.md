@@ -10,14 +10,14 @@ The specs in this folder are the source of truth. Where a spec consolidates an o
 |---|---|---|---|---|---|
 | `ground-rules` | Behaviour every command and every module shares | X1 to X8, X10 | none | capability map §X | [ground-rules/](./ground-rules/README.md): 7 features |
 | `graph-model` | Domain types, ids, Build and Graph rules | G1 to G12 | `ground-rules` | [domain-model.md](../domain-model.md), [graph-model.md](../graph-model.md), ADRs 0002, 0012, 0016, 0017 | [graph-model/](./graph-model/README.md): 19 features |
-| `configuration` | Finding, reading and checking the configuration, and what `init` writes | C1 to C10, C14, C15 | `graph-model` | [configuration-guide.md](../configuration-guide.md) | not written |
-| `storage` | The store port, SQLite, `MemoryStore` | S1 to S3 | `graph-model` | [storage-model.md](../storage-model.md), ADR 0006 | not written |
-| `skills` | The shared skills and their links in the workspace root | K1 to K3 | `configuration` | [modes.md](../modes.md), ADRs 0023, 0024 | not written |
-| `workspace-indexing` | Projects, binaries, dependencies, compose, Dockerfiles, networks, links | W1 to W16 | `configuration`, `storage` | [example-workspace.md](../example-workspace.md) | not written |
-| `code-indexing` | Python parsing, resolution, flow, FastAPI, pytest, reach | I1 to I6, I10, I14 to I23 | `workspace-indexing` | [python-parsing.md](../python-parsing.md) | not written |
-| `queries` | `explore`, `node`, `search`, `callers`, `callees`, `impact`, `neighbors`, `files`, `deps`, `status` | Q1 to Q7, Q10 to Q14 | `storage` | [usage-guide.md](../usage-guide.md) | not written |
-| `command-line` | The `workbench` commands and installation | U1 to U8, U11 | `queries`, `configuration` | [usage-guide.md](../usage-guide.md) | not written |
-| `utcp-manual` | The UTCP manual over the command line | M1 to M3, M5, M6, M8 | `command-line` | [utcp-manual.md](../utcp-manual.md) | not written |
+| `configuration` | Finding, reading and checking the configuration, and what `init` writes | C1 to C10, C14, C15 | `graph-model` | [configuration-guide.md](../configuration-guide.md) | [configuration/](./configuration/README.md): 14 features |
+| `storage` | The store port, SQLite, `MemoryStore` | S1 to S3 | `graph-model` | [storage-model.md](../storage-model.md), ADR 0006 | [storage/](./storage/README.md): 17 features |
+| `skills` | The shared skills and their links in the workspace root | K1 to K3 | `configuration` | [modes.md](../modes.md), ADRs 0023, 0024 | [skills/](./skills/README.md): 5 features |
+| `workspace-indexing` | Projects, binaries, dependencies, compose, Dockerfiles, networks, links | W1 to W9, W13, W16, W15 (command words and scripts), C14, G10, I16 (the decision) | `configuration`, `storage` | [example-workspace.md](../example-workspace.md) | [workspace-indexing/](./workspace-indexing/README.md): 15 features |
+| `code-indexing` | Python parsing, resolution, flow, FastAPI, pytest, reach | I1 to I6, I10, I14 to I23 (I16: the Python probe), W11, W14, W15 (matching), C15 (what it does) | `workspace-indexing` | [python-parsing.md](../python-parsing.md) | [code-indexing/](./code-indexing/README.md): 28 features |
+| `queries` | The use cases behind `explore`, `node`, `query` (use case `search`), `callers`, `callees`, `impact`, `neighbors`, `files`, `deps`, `status` | Q1 to Q7, Q10 to Q14 | `storage`, `code-indexing` | [usage-guide.md](../usage-guide.md) | [queries/](./queries/README.md): 17 features |
+| `command-line` | The `workbench` commands and installation | U1 to U8, U11 | `queries`, `configuration`, `skills` | [usage-guide.md](../usage-guide.md) | [command-line/](./command-line/README.md): 6 features |
+| `utcp-manual` | The UTCP manual over the command line | M1 to M3, M5, M6, M8 | `command-line` | [utcp-manual.md](../utcp-manual.md) | [utcp-manual/](./utcp-manual/README.md): 5 features |
 
 Operational support (O, Release 3) gets its own module when Release 3 is specified.
 
@@ -25,4 +25,4 @@ Operational support (O, Release 3) gets its own module when Release 3 is specifi
 
 `ground-rules`, then `graph-model`, then `configuration` and `storage`, then `skills` and `workspace-indexing`, then `code-indexing`, then `queries`, then `command-line`, then `utcp-manual`.
 
-This is the [roadmap](../roadmap.md)'s order. `queries` depends only on `storage`, but its tests run on the indexed Acme Shop graph, so it follows `code-indexing`.
+This is the [roadmap](../roadmap.md)'s order. `queries` reuses `code-indexing`'s file-change check for freshness, and its tests run on the indexed Acme Shop graph.

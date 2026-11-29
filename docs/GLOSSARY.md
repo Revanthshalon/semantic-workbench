@@ -134,6 +134,26 @@ _Avoid_: Revision, snapshot
 A short written guide an AI tool loads when it needs it, shared by every mode.
 _Avoid_: Prompt, rule, instruction file
 
+**AI platform**:
+An AI coding tool that loads skills from its own folder in the workspace root, such as Claude Code (`.claude/skills/`) or GitHub Copilot (`.github/skills/`).
+_Avoid_: Agent, assistant, client
+
+**Skill link**:
+A relative symbolic link in an AI platform's skills folder that points at a skill in `.workbench/skills/`, so every platform reads the same text.
+_Avoid_: Copy, shortcut
+
+**UTCP manual**:
+The JSON document `workbench manual` prints, which tells an AI tool that speaks UTCP which tools it can call and how.
+_Avoid_: Tool list, MCP server
+
+**Tool**:
+One entry of the UTCP manual: a name, a description, an input schema and a call template.
+_Avoid_: Function, endpoint, command
+
+**Call template**:
+The part of a tool that says how to run it: the `workbench` command line, with each argument as a quoted placeholder.
+_Avoid_: Invocation, command string
+
 **Caller**:
 A function or method that calls a given node. The node it calls is its **callee**.
 _Avoid_: Parent, user

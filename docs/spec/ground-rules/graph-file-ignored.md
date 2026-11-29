@@ -38,7 +38,8 @@ None.
 | Test | Level | Asserts |
 |---|---|---|
 | `gitignore_covers_the_store_and_its_wal_files` | Unit | The pattern in `.workbench/.gitignore` matches `graph.db`, `graph.db-wal` and `graph.db-shm` (X6) |
-| `init_writes_all_eight_files` | Unit | All eight files `init` writes exist, `.gitignore` among them, and `written` lists them (X6) |
+
+That `init` writes `.workbench/.gitignore` among its eight files is proven by `init_writes_all_eight_files`, owned by [configuration: init-files](../configuration/init-files.md).
 
 ## Out of scope (deferred)
 

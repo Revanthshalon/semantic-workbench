@@ -1,0 +1,119 @@
+# Feature: Manage output
+
+Status: draft
+Module: [`command-line`](./README.md)
+Capabilities: `U1`, `U2`, `U3`, `U4`
+Depends on: none (within this module). Other modules: [configuration/init-files](../configuration/init-files.md), [configuration/config-errors](../configuration/config-errors.md), [configuration/validated-model](../configuration/validated-model.md), [configuration/reserved-sections](../configuration/reserved-sections.md), [skills/link-commands](../skills/link-commands.md), [workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md), [graph-model/warnings-and-checkouts](../graph-model/warnings-and-checkouts.md), [queries/status](../queries/status.md), [queries/freshness](../queries/freshness.md)
+
+## Objective
+
+The commands that set up, check, build and report on a workspace print short reports a person reads once: which files `init` wrote, which links `skills link` made, every problem `check` found, what `index` did, and what `status` says about the graph. Each renderer is a pure function from a report to a `String`, tested by building the report by hand. When it is done, each of the five commands prints the layout below, and `status` matches the usage guide's sample.
+
+## Interface
+
+In `src/adapters/driving/cli/render/manage.rs`. Every function returns text ending in a newline.
+
+```rust
+pub fn init(report: &InitReport) -> String;
+pub fn link_skills(report: &LinkReport) -> String;
+pub fn problems(problems: &[ConfigProblem]) -> String;   // `check`, and `index` when the configuration is invalid
+pub fn check_ok(config: &Config, verbose: bool) -> String;
+pub fn index(summary: &IndexSummary) -> String;
+pub fn status(answer: &Answer<StatusReport>) -> String;
+```
+
+| Type | Owned by | Fields used |
+|---|---|---|
+| `InitReport` | [configuration/init-files](../configuration/init-files.md) | `written: Vec<PathBuf>`, `kept: Vec<PathBuf>` |
+| `LinkReport` | [skills/skill-links](../skills/skill-links.md) | `linked: Vec<PathBuf>`, `kept: Vec<PathBuf>`, `conflicts: Vec<PathBuf>` |
+| `ConfigProblem` | [configuration/config-errors](../configuration/config-errors.md) | `rule: ConfigRule`, `field: String`, `message: String` |
+| `Config` | [configuration/validated-model](../configuration/validated-model.md) | `projects`, `stacks`, `notices: Vec<String>` |
+| `IndexSummary` | [workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md) | `files_read`, `files_skipped`, `nodes`, `edges`, `warnings: Vec<Warning>`, `failed_files: Vec<FileRef>` |
+| `StatusReport` | [queries/status](../queries/status.md) | Counts, checkouts, warnings, failed files |
+
+Where each text goes: `index` writes its summary to standard error and nothing to standard output ([X2](../ground-rules/output-streams.md)). `problems` goes to standard error ([X3](../ground-rules/exit-codes.md)). `status` is a query result and goes to standard output.
+
+## Rules
+
+| Id | Rule | Enforced |
+|---|---|---|
+| CL20 | `init` prints two groups, the files written and the files kept, each path once | Command |
+| CL21 | `skills link` and `init --enable-shared-skills` print three groups: links made, links kept, and conflicts. Each conflict says the path was left alone | Command |
+| CL22 | Each configuration problem is printed on its own line as `<field>: <message>`, such as `projects[0].links[0].project: no project named "ledger"`. Every problem is printed, in the order given | Command |
+| CL23 | `check` on a valid configuration prints how many projects and shared stacks it holds, such as `4 projects, 1 shared stack`. With `-v` it adds one line per entry of `notices` | Command |
+| CL24 | The `index` summary holds six numbers: files read, files skipped, nodes written, edges written, warnings, and files that failed to parse | Command |
+| CL25 | `status` prints these labels, in this order: `Workspace`, `Indexed`, `Graph`, `Changed`, `Warnings`. Each label is padded to the same width, and its value follows on the same line | Command |
+| CL26 | `status` prints each warning on its own line under `Warnings`, indented by two spaces, as its subject, `: `, then its message. `Warning.subject` is an `Option<NodeId>`, so the text printed for the subject, and the line of a warning with no subject, are open | Command |
+| CL27 | `status` on a store that was never indexed prints `Not indexed yet. Run `workbench index`.` and exits `0` | Command |
+
+## Behaviour
+
+**`init`.** In an empty folder, `workbench init` lists eight paths under the written group and none under kept: `config.yml`, `.gitignore`, `skills/workbench/SKILL.md`, `skills/python/SKILL.md`, `ops/config.yml` and the three files of `ops/contexts/`. In a folder that already held an edited `skills/python/SKILL.md`, that path is under kept and the other seven under written (CL20). What `init` writes and keeps is [configuration/init-files](../configuration/init-files.md).
+
+**`skills link`.** In the Acme Shop workspace after `init`, `workbench skills link` lists four links made: `.claude/skills/python`, `.claude/skills/workbench`, `.github/skills/python`, `.github/skills/workbench`. Run again, the four are kept. A team's own `.claude/skills/python/` folder is listed under conflicts as left alone (CL21).
+
+**`check`, invalid.** A link to an unknown project prints, on standard error (CL22):
+
+```
+projects[0].links[0].project: no project named "ledger"
+```
+
+**`check`, valid.** On a valid configuration with four projects and one shared stack, `workbench check` prints a line holding `4 projects, 1 shared stack`. With `-v` on `templates/config.yml`, it adds three lines, one per reserved section (CL23).
+
+**`index`.** `workbench index` on Acme Shop writes a summary with the six numbers to standard error, and nothing to standard output (CL24, [X2](../ground-rules/output-streams.md)).
+
+**`status`.** On Acme Shop before the `networks` entry for ledger is added, `workbench status` prints (CL25, CL26):
+
+```
+Workspace   ~/acme/workspace
+Indexed     2026-11-16 09:12, 4 projects, 3 stacks
+Graph       1,284 nodes, 3,907 edges, 212 files
+Changed     3 files since the last index. Run `workbench index`.
+Warnings    2
+  ledger-api: network `backbone` has no known real name
+  billing-api: stack `billing-api` is named after its folder, and a link names it
+```
+
+It also prints one line per project with its branch and commit, such as `billing-api  release-2.4  9f2c41d`, and the files that failed to parse.
+
+**`status`, never indexed.** `workbench status` in a workspace with no graph prints `Not indexed yet. Run `workbench index`.` and exits `0`. Every other query exits `1` there ([wiring](./wiring.md)).
+
+## Errors
+
+None. A renderer cannot fail; errors are mapped in [wiring](./wiring.md).
+
+## Success criteria
+
+| Test | Level | Asserts |
+|---|---|---|
+| `init_lists_written_and_kept_files` | Unit | A report with seven written and one kept: two groups, each path once (CL20) |
+| `link_report_lists_linked_kept_and_conflicts` | Unit | Three groups; the conflict's line says it was left alone (CL21) |
+| `each_problem_shows_its_field_and_message` | Unit | `projects[0].links[0].project: no project named "ledger"` (CL22) |
+| `every_problem_is_printed_in_order` | Unit | Three problems give three lines, in the order given (CL22) |
+| `check_ok_counts_projects_and_stacks` | Unit | Four projects and one shared stack: `4 projects, 1 shared stack` (CL23) |
+| `check_ok_lists_reserved_sections_under_verbose` | Unit | Three notices: three more lines with `verbose == true`, none without (CL23) |
+| `index_summary_has_all_six_numbers` | Unit | A summary with six distinct values: each appears in the text (CL24) |
+| `status_matches_the_usage_guide_layout` | Unit | The five labels, in order, padded to the same width (CL25) |
+| `status_prints_warnings_as_subject_and_message` | Unit | `  ledger-api: network `backbone` has no known real name` (CL26) |
+| `status_shows_a_branch_per_project` | Unit | `billing-api  release-2.4  9f2c41d` appears |
+| `status_of_an_empty_store_says_to_index` | Unit | `indexed_at == None`: `Not indexed yet. Run `workbench index`.` (CL27) |
+| [`results_go_to_stdout_and_messages_to_stderr`](../ground-rules/output-streams.md) | Binary | `index` writes its summary to standard error, and nothing to standard output ([X2](../ground-rules/output-streams.md)) |
+
+## Out of scope (deferred)
+
+None.
+
+## Open questions
+
+| Question | Blocks |
+|---|---|
+| Which stream carries the success reports of `init`, `skills link` and `check`: are they results (standard output) or messages (standard error)? | [wiring](./wiring.md), the binary tests of those commands |
+| The headings of the `init` and `skills link` groups, and how each path is printed (relative to the workspace root or absolute) | Exact-output tests of CL20, CL21 |
+| The exact sentence of `check` on success around `4 projects, 1 shared stack`, and how a project-owned stack is counted | Exact-output test of CL23 |
+| The exact wording and layout of the `index` summary | Exact-output test of CL24 |
+| Where the per-project branch and commit lines go in `status`, under which label, and how a project with no branch (detached) or no commit is shown | CL25 layout, `status_shows_a_branch_per_project` |
+| How `status` shows moved projects and failed files, and what the `Changed` line says when nothing changed | CL25 |
+| Whether `Workspace` abbreviates the home folder to `~`, as the sample does | CL25 |
+| Whether `Indexed` is in local time or UTC, and its exact format (the sample shows `YYYY-MM-DD HH:MM`) | CL25 |
+| How a warning's subject is printed. `Warning.subject` is `Option<NodeId>`, and the sample shows a project id (`ledger-api`) for a warning about a network. Options: [wiring](./wiring.md) looks up the subject node before rendering and prints its scope name, or its `<scope>:<qualified name>`; or [queries/status](../queries/status.md) returns the subject as a `Location`. And what a warning with no subject prints | CL26, `status_prints_warnings_as_subject_and_message` |
+| Whether counts use `,` as a thousands separator in every locale, as the sample does | CL25 |

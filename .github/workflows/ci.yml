@@ -68,6 +68,25 @@ jobs:
         with:
           tool: cargo-tarpaulin
       - run: cargo tarpaulin --config tarpaulin.ci.toml --locked
+      - name: Read line coverage
+        id: coverage
+        run: |
+          rate=$(grep -o -m1 'line-rate="[0-9.]*"' target/coverage/cobertura.xml | head -1 | cut -d'"' -f2)
+          pct=$(awk -v r="$rate" 'BEGIN { printf "%.1f", r * 100 }')
+          echo "pct=$pct" >> "$GITHUB_OUTPUT"
+          echo "Line coverage: $pct%" >> "$GITHUB_STEP_SUMMARY"
+      - name: Update coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: ${{ vars.COVERAGE_GIST_ID }}
+          filename: semantic-workbench-coverage.json
+          label: coverage
+          message: ${{ steps.coverage.outputs.pct }}%
+          valColorRange: ${{ steps.coverage.outputs.pct }}
+          minColorRange: 50
+          maxColorRange: 90
       - uses: actions/upload-artifact@v4
         with:
           name: rust-coverage

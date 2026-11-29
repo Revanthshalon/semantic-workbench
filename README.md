@@ -1,5 +1,13 @@
 # Semantic Workbench
 
+[![CI](https://github.com/Revanthshalon/semantic-workbench/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Revanthshalon/semantic-workbench/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Revanthshalon/265420143686734a1ff43695947e4311/raw/semantic-workbench-coverage.json)](https://github.com/Revanthshalon/semantic-workbench/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)](https://www.rust-lang.org)
+[![Edition](https://img.shields.io/badge/edition-2024-orange?logo=rust)](https://doc.rust-lang.org/edition-guide/rust-2024/)
+[![cargo-deny](https://img.shields.io/badge/cargo--deny-checked-blue)](https://github.com/EmbarkStudios/cargo-deny)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Status](https://img.shields.io/badge/status-design-yellow)](docs/roadmap.md)
+
 A command-line tool that reads a workspace of several projects and stores what it finds as a graph: the code inside each project, the projects themselves, the services that run them, and the links between all of these. AI coding tools query the graph through the same command line: Claude Code and GitHub Copilot run it directly, guided by a skill, and other AI tools can load a UTCP manual that describes it. People query it through the same command line.
 
 > **Status: design.** Nothing runs yet. The repository holds the module scaffold, the full design, and a plan for building it. There is no release.

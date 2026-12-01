@@ -50,6 +50,9 @@ for rec in RECORDS:
     rows, seen = [], set()
     for part in parts:
         for r in part.get(rec, []):
+            if rec == "files":  # a later layer's record for the same file replaces the earlier one
+                rows = [x for x in rows if (x["project"], x["path"]) != (r["project"], r["path"])]
+                seen = {json.dumps(x, sort_keys=True) for x in rows}
             k = json.dumps(r, sort_keys=True)
             if k not in seen:
                 seen.add(k)
@@ -107,6 +110,22 @@ for rec, fields in [("call_sites", ["from"]), ("bindings", ["within"]), ("return
         for f in fields:
             if r[f] not in ids:
                 problems.append(f"{rec}.{f} {r[f]} is not a node")
+
+# N11: service and external_service carry hosts and aliases; no other kind does
+for n in nodes.values():
+    d = n.get("data")
+    if n["kind"] not in ("service", "external_service"):
+        if isinstance(d, dict) and ("hosts" in d or "aliases" in d):
+            problems.append(f"N11 {n['kind']} node {n['id']} has hosts or aliases")
+        continue
+    if not isinstance(d, dict) or set(d) != {"hosts", "aliases"}:
+        problems.append(f"N11 node {n['id']} data is not {{hosts, aliases}}")
+        continue
+    if len(d["hosts"]) > 1 or any(not h for h in d["hosts"]):
+        problems.append(f"N11 node {n['id']} hosts {d['hosts']}")
+    for net, names in d["aliases"].items():
+        if not names or names != sorted(set(names)) or any(not a for a in names):
+            problems.append(f"N11 node {n['id']} aliases for {net}: {names}")
 
 # --- sources ---
 sources = {}

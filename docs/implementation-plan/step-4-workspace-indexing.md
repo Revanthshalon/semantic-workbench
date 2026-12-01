@@ -371,6 +371,6 @@ impl<S: GraphStore, F: Files, G: Git> IndexWorkspace<S, F, G> {
 ## Done when
 
 - The Acme Shop fixture indexes into SQLite with exactly the counts of the domain model, and passes every rule.
-- Each of the seven warnings this step raises has a test that raises it, and each of rules 14 to 19 a test that breaks it.
+- Each of the eight warnings this step raises has a test that raises it, and each of rules 14 to 19 a test that breaks it.
 - Every binary has a decided framework, and every project its language.
 - Indexing twice gives the same graph.

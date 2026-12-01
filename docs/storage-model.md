@@ -88,6 +88,9 @@ CREATE TABLE nodes (
   route_path      TEXT,
   route_status    INTEGER,
   route_tags      TEXT NOT NULL DEFAULT '[]',
+  -- ServiceData
+  hosts           TEXT NOT NULL DEFAULT '[]',
+  aliases         TEXT NOT NULL DEFAULT '{}',
   -- CommandData
   command_program TEXT,
   command_path    TEXT,
@@ -111,7 +114,9 @@ CREATE TABLE nodes (
      AND (kind = 'command') = (command_options IS NOT NULL)),
   CHECK (command_help IS NULL OR kind = 'command'),
   CHECK ((kind = 'route') = (route_method IS NOT NULL)),
-  CHECK (kind = 'route' OR (route_path IS NULL AND route_status IS NULL AND route_tags = '[]'))
+  CHECK (kind = 'route' OR (route_path IS NULL AND route_status IS NULL AND route_tags = '[]')),
+  CHECK (hosts = '[]' OR kind IN ('service', 'external_service')),
+  CHECK (aliases = '{}' OR kind IN ('service', 'external_service'))
 );
 
 CREATE INDEX nodes_kind           ON nodes (kind);
@@ -325,7 +330,7 @@ CREATE TABLE warnings (
   code    TEXT NOT NULL CHECK (code IN
             ('network_name_unknown', 'link_without_shared_network', 'dependency_path_not_a_project',
              'framework_mismatch', 'framework_app_not_found', 'entry_command_mismatch',
-             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder')),
+             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder', 'shared_stack_unused')),
   subject TEXT REFERENCES nodes (id) ON DELETE CASCADE,
   message TEXT NOT NULL CHECK (message <> '')
 );
@@ -368,7 +373,7 @@ One row per key.
 
 | Key | Value |
 |---|---|
-| `format_version` | The version of this schema, `1` |
+| `format_version` | The version of this schema, `2` |
 | `workbench_version` | The version of `workbench` that last wrote the store |
 | `indexed_at` | When the last index started reading files. The [racy-file rule](#the-racy-file-rule) compares file mtimes with it, so it is the start, not the end: a file saved while a long index runs must count as racy too |
 
@@ -389,6 +394,8 @@ One row per node, for both layers. Each column is the field of the same name in 
 | `role` | `variable` (`app`, `router`), `function` and `method` (`middleware`, `exception_handler`, `lifecycle_hook`), `class` (`model`) |
 | `router_prefix` | A node whose role is `router`, when the prefix is known |
 | `route_method`, `route_path`, `route_status`, `route_tags` | `route`. `route_method` always |
+| `hosts` | `service`, `external_service`. A JSON array of text, `[]` when empty |
+| `aliases` | `service`, `external_service`. A JSON object of network qualified name to array of text, keys sorted, `{}` when empty |
 | `command_program`, `command_path`, `command_options`, `command_help` | `command`. All but `command_help` always; the path and the options are JSON arrays |
 - **Rows map to enum variants.** The store reads `kind` into a `NodeKindName`, then builds the variant with its data from that kind's columns. `framework` `none` is `Framework::NoFramework`, and `app` is read only into `Framework::Fastapi`. On `edges`, `note` is read only into `Provenance::Declared`. On `project_checkouts`, an empty `commit` is no `Head`.
 - **The kind is not checked by the table.** There are 33 kinds and the list grows with each language. The domain types already refuse an unknown kind.
@@ -607,7 +614,7 @@ The rest of the program reaches the store through one port, so a second store ca
 
 ## The format version
 
-`format_version` is `1`. Any change to the schema raises it.
+`format_version` is `2`. Any change to the schema raises it. Version `2` added `hosts` and `aliases` to `nodes`.
 
 - **A store with the same version** is opened.
 - **A store with any other version is refused,** with a message that says to run `workbench index --force`. That command drops every table and creates the schema again.
@@ -621,7 +628,7 @@ The rest of the program reaches the store through one port, so a second store ca
 3. **Stage 2 is replaced.** Index the fixture, remove the test's call to `process`, and index again. The inferred type of `r` stays, and `test_services.py` no longer reaches `services.py`. Add a call that passes another class: the inferred type and its `flow` edge are gone.
 4. **Replacing a file.** Rename a class in one file of a small two-file graph and index again. The edge from the other file is gone, an unresolved reference has taken its place, and the other file was read again.
 5. **One index at a time.** Start an index, start a second one, and check that the second stops with exit code `1` and that a query still answers from the old graph.
-6. **The format version.** Set `format_version` to `2` and check that the store is refused with the `index --force` message.
+6. **The format version.** Set `format_version` to `1` and check that the store is refused with the `index --force` message.
 
 ## Left to the implementation
 

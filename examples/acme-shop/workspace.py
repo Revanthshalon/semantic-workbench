@@ -133,10 +133,11 @@ for pid, bname, entry, data in BINARIES:
     F[(pid, entry)] = add_node("file", entry.rsplit("/", 1)[-1], entry, "project", pid,
                                parsed(entry, whole_span(raw.decode())), {"doc": None})
     contains(P[pid], F[(pid, entry)], "tree_sitter")
-    if entry.endswith(".ts"):
-        files.append({"project": pid, "path": entry, "content_hash": content_hash(raw),
-                      "size": len(raw), "mtime": MTIME_NS, "language": "typescript",
-                      "status": {"type": "grammar_unavailable"}})
+    # Every entry file gets a record. Code indexing replaces the Python ones with its parsed records.
+    lang = "typescript" if entry.endswith(".ts") else "python"
+    files.append({"project": pid, "path": entry, "content_hash": content_hash(raw),
+                  "size": len(raw), "mtime": MTIME_NS, "language": lang,
+                  "status": {"type": "grammar_unavailable"}})
 
 # Stacks
 INFRA_F = "docker-compose.yml"
@@ -161,18 +162,19 @@ N_BDEFAULT = add_node("network", "billing-api_default", "billing-api_default", "
 contains(W, N_BACKBONE, "compose")
 contains(W, N_BDEFAULT, "declared")
 
-# External services and services
+# External services and services. No compose file here sets container_name or a network alias (N11).
+HOST_DATA = {"hosts": [], "aliases": {}}
 X = {}
 for name in ("kafka", "postgres"):
     X[name] = add_node("external_service", name, name, "stack", "acme-infra",
-                       parsed(INFRA_F, entry_span(INFRA_F, "services", name)), None)
+                       parsed(INFRA_F, entry_span(INFRA_F, "services", name)), dict(HOST_DATA))
     contains(S["acme-infra"], X[name], "compose")
 V = {}
 for stack, rel, names in (("billing-api", BILLING_F, ("api", "worker")),
                           ("ledger", LEDGER_F, ("api", "consumer"))):
     for name in names:
         V[(stack, name)] = add_node("service", name, name, "stack", stack,
-                                    parsed(rel, entry_span(rel, "services", name)), None)
+                                    parsed(rel, entry_span(rel, "services", name)), dict(HOST_DATA))
         contains(S[stack], V[(stack, name)], "compose")
 
 # Topic (declared by the links)

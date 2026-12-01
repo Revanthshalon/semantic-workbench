@@ -18,5 +18,6 @@ ADR 0004 keeps runtime links in the configuration, and ADR 0018 already matches 
 - Six libraries are recognised in Release 1: `kafka-python`, `aiokafka`, `confluent-kafka`, `pika`, `aio-pika` and `redis` streams. Names come from stage 2b, so constants, settings defaults and helpers work as they do for HTTP calls.
 - A call with more than one candidate, or none, is stored as an unmatched message. Nothing is guessed.
 - A sender and a handler that use different classes for the same topic are flagged in the event contract.
+- Amended by [ADR 0025](./0025-hosts-in-code-are-resolved-through-shared-networks.md): the broker is found by resolving the connection's host through shared networks, not through a stack the project uses. It still creates no link.
 
 Details: [python-parsing.md](../python-parsing.md#messages), [domain-model.md](../domain-model.md#message-payload).

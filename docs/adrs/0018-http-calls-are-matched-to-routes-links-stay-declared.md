@@ -19,5 +19,6 @@ ADR 0004 put every runtime link in the configuration, because a wrong edge costs
 - A call that matches a route served by another project's binary, with no declared link to it, raises the `HttpCallWithoutLink` warning, which names the link to add.
 - `TestClient(app)` calls are matched within that app, so API tests reach the handlers they test, and `impact --tests` finds them.
 - Calls made inside your own helper functions and client classes are matched too: stage 2b carries the path text to each caller, and the edge starts at the caller. Callers in TypeScript come with TypeScript parsing in Release 2. Topics and queues in code are matched the same way (ADR 0019).
+- Amended by [ADR 0025](./0025-hosts-in-code-are-resolved-through-shared-networks.md): a literal host in a URL is resolved through shared networks to narrow the candidates. It still creates no link.
 
 Details: [python-parsing.md](../python-parsing.md#stage-2d-match-http-calls-to-routes), [graph-model.md](../graph-model.md#13-http-calls-in-code-are-matched-to-routes-and-links-stay-declared).

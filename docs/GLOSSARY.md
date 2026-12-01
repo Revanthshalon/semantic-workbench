@@ -59,6 +59,17 @@ _Avoid_: Compose project name, stack id
 **Network**:
 A named container network that services join; services on the same network can reach each other.
 
+**Host name**:
+The name code uses to reach a service on a Docker network: its compose key, its `container_name`, or an alias on that network. Resolved by WN9 ([networks](spec/workspace-indexing/networks.md)).
+_Avoid_: Hostname, address
+
+**Alias**:
+A network alias in a compose file. It names a service only on the network it is declared under ([networks](spec/workspace-indexing/networks.md)).
+_Avoid_: Host alias, DNS name
+
+**Common network**:
+A network two services both join: the same known real name, or the same nameless network in the same stack (WK6, see [networks](spec/workspace-indexing/networks.md)). "Shared network" means the same.
+
 **External service**:
 A service that runs a stock image and belongs to no project, such as a database or a message broker.
 _Avoid_: Stock image, external container, infrastructure
@@ -133,6 +144,26 @@ _Avoid_: Revision, snapshot
 **Skill**:
 A short written guide an AI tool loads when it needs it, shared by every mode.
 _Avoid_: Prompt, rule, instruction file
+
+**AI platform**:
+An AI coding tool that loads skills from its own folder in the workspace root, such as Claude Code (`.claude/skills/`) or GitHub Copilot (`.github/skills/`).
+_Avoid_: Agent, assistant, client
+
+**Skill link**:
+A relative symbolic link in an AI platform's skills folder that points at a skill in `.workbench/skills/`, so every platform reads the same text.
+_Avoid_: Copy, shortcut
+
+**UTCP manual**:
+The JSON document `workbench manual` prints, which tells an AI tool that speaks UTCP which tools it can call and how.
+_Avoid_: Tool list, MCP server
+
+**Tool**:
+One entry of the UTCP manual: a name, a description, an input schema and a call template.
+_Avoid_: Function, endpoint, command
+
+**Call template**:
+The part of a tool that says how to run it: the `workbench` command line, with each argument as a quoted placeholder.
+_Avoid_: Invocation, command string
 
 **Caller**:
 A function or method that calls a given node. The node it calls is its **callee**.

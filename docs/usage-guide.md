@@ -338,7 +338,8 @@ Results go to standard output. Messages, warnings and progress go to standard er
 | "store was written by another version" | Run `workbench index --force` |
 | "an index is already running" | Wait for it to finish. Queries still answer from the graph as it was |
 | A service appears as an external service but is yours | Its compose entry has no build context. Map it under `services` in the configuration |
-| Two projects look unconnected but share a broker | Declare the topic or queue under `links` for both |
+| Two projects look unconnected but share a broker | Declare the topic or queue under `links` for both. A broker on a network your project's services share is found without a link, but the link is still what ties the topic to your binary |
+| An HTTP call matches several routes | Write the service name as the host (`http://api:8000`) rather than a variable when you can; then Workbench can tell which service you call |
 | A warning that a link's services share no network | Either the link is wrong, or a network name could not be read. Give its real name under `networks` |
 | An AI tool's answers look out of date | Run `workbench index`. No tool does this for you |
 

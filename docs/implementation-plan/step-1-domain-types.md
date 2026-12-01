@@ -45,9 +45,9 @@ Places where a quick implementation would quietly break a rule.
 | `src/domain/common.rs` | `HttpMethod`, `Language`, `DependencyManager` | 1A |
 | `src/domain/node/mod.rs` | `Node`, `ParsedNode`, `DeclaredNode`, `BinaryNode`, `ParsedFrom`, `Scope`, `Origin` | 1B |
 | `src/domain/node/kind.rs` | `NodeKind`, `NodeKindName` | 1B |
-| `src/domain/node/data.rs` | `ProjectData`, `BinaryData`, `Callable`, `TypeDecl`, `Member`, `RouteData`, `CommandData`, `Doc`, `Visibility`, `ParamSource` | 1B |
+| `src/domain/node/data.rs` | `ProjectData`, `BinaryData`, `ServiceData`, `Callable`, `TypeDecl`, `Member`, `RouteData`, `CommandData`, `Doc`, `Visibility`, `ParamSource` | 1B |
 | `src/domain/node/framework.rs` | `Framework`, `FrameworkName`, `FrameworkSource`, `FrameworkRole` | 1B |
-| `src/domain/node/rules.rs` | The checks for N3, N4, N9 and N10 | 1B |
+| `src/domain/node/rules.rs` | The checks for N3, N4, N9, N10 and N11 | 1B |
 | `src/domain/edge/mod.rs` | `Edge`, `EdgeInput` | 1C |
 | `src/domain/edge/kind.rs` | `EdgeKind`, `EdgeKindName`, `DependencyScope`, `Protocol` | 1C |
 | `src/domain/edge/provenance.rs` | `Provenance`, `Resolution` | 1C |
@@ -88,7 +88,7 @@ Places where a quick implementation would quietly break a rule.
 /// so that a test or a log line can name any of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RuleId {
-    N1, N2, N3, N4, N5, N6, N7, N8, N9, N10,
+    N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11,
     E1, E2, E3, E4, E5, E6, E7, E8, E9, E10, E11, E12, E13,
     T1, T2, T3, T4, T5,
     F1, F2, F3, F4,
@@ -293,7 +293,7 @@ pub enum NodeKind {
     EnumMember, Import, Export,
     // workspace
     Workspace, Project(ProjectData), Binary(BinaryData), Stack,
-    Service, ExternalService, Network, Topic, Queue,
+    Service(ServiceData), ExternalService(ServiceData), Network, Topic, Queue,
 }
 impl NodeKind {
     pub fn name(&self) -> NodeKindName;   // one exhaustive match
@@ -339,6 +339,17 @@ pub struct CommandData { pub program: String, pub path: Vec<String>, pub help: O
 pub struct ProjectData { pub language: Language }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinaryData { pub framework: Framework, pub framework_source: FrameworkSource }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceData {
+    pub hosts: Vec<String>,                      // the container_name only. Sorted, deduplicated (N11)
+    pub aliases: BTreeMap<String, Vec<String>>,  // by Network qualified name. No empty list (N11)
+}
+impl ServiceData {
+    pub fn new(
+        hosts: impl IntoIterator<Item = String>,
+        aliases: impl IntoIterator<Item = (String, Vec<String>)>,
+    ) -> Result<ServiceData, DomainError>;
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Visibility { Public, Private, Protected, Internal }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -449,6 +460,9 @@ N2 and N5 need no function: the id is computed in the constructor and there is n
 | `rule_n9_python_refuses_protected` | A Python `Method` with `Protected` is refused with N9 |
 | `rule_n9_binary_framework_suits_project_language` | `Node::binary` with `Angular` and `Python` is refused with N9. `Fastapi` and `Python` is accepted |
 | `rule_n10_router_role_only_on_variable` | A `Function` with role `Router` is refused with N10 |
+| `rule_n11_hosts_and_aliases_sorted_and_deduplicated` | `ServiceData::new` sorts and deduplicates `hosts` and each alias list. An empty text entry, alias or key is refused with N11 |
+| `rule_n11_empty_alias_list_is_dropped` | Aliases `{"net": []}` hold `{}` |
+| `service_hosts_and_aliases_not_in_id` | Two `Service` nodes with the same compose key and different `hosts` or `aliases` have the same id |
 | `declared_refuses_binary` | `Node::declared` with `NodeKind::Binary` is refused, naming `Node::binary` in the message |
 
 **Commit:** `feat(domain): build nodes and compute their ids`
@@ -655,7 +669,7 @@ pub struct MessagePayload { pub topic: NodeId, pub node: NodeId, pub direction: 
 pub enum WarningCode {
     NetworkNameUnknown, LinkWithoutSharedNetwork, DependencyPathNotAProject, FrameworkMismatch,
     FrameworkAppNotFound, EntryCommandMismatch, DockerfileUnreadable, FlowRoundLimit,
-    HttpCallWithoutLink, MessageWithoutLink, CommandNotFound, StackNamedAfterFolder,
+    HttpCallWithoutLink, MessageWithoutLink, CommandNotFound, StackNamedAfterFolder, SharedStackUnused,
 }
 pub struct Warning { code: WarningCode, subject: Option<NodeId>, message: String }
 impl Warning {

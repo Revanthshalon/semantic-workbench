@@ -79,7 +79,7 @@ Related choices:
 
 A network is only a name. Services that join the same network can reach each other, and the indexer reads this from the compose files. That is reachability, not communication: by default every service in a stack shares one network.
 
-What actually talks to what, and how (HTTP, a topic, a database), comes from links written by hand in the configuration. Links stay declared: what the code shows is matched against them instead, an HTTP call to the route it calls and a producer or consumer to a declared topic or queue, with a warning when no link is declared (decisions 13 and 14). Networks and links are also checked against each other: a link between two services that share no network gets a warning.
+What actually talks to what, and how (HTTP, a topic, a database), comes from links written by hand in the configuration. Links stay declared: what the code shows is matched against them instead, an HTTP call to the route it calls and a producer or consumer to a declared topic or queue, with a warning when no link is declared (decisions 13 and 14). Networks and links are also checked against each other: a link between two services that share no network gets a warning. A host named in code, such as `http://api:8000` or `bootstrap_servers="kafka:9092"`, is resolved through the shared networks to the services it can mean. That narrows a match and sharpens a warning, and never makes a link ([ADR 0025](./adrs/0025-hosts-in-code-are-resolved-through-shared-networks.md)).
 
 ### 6. An edge's data is part of its kind
 
@@ -174,7 +174,8 @@ Once routes and their full paths are in the graph, a client call such as `httpx.
 |---|---|---|
 | Keep finding HTTP calls for Later (W11) | Rejected | Routes and their full paths are already in the graph, so matching is cheap, and only a workspace graph can do it |
 | Turn a matched call into a `ConnectsTo` link | Rejected | A link is a runtime fact a person declares (ADR 0004). A match is evidence from code, and can be ambiguous when two apps serve the same path |
-| A `Requests` edge to the route, narrowed by declared links, with a warning when a cross-project match has no declared link | Adopted | Code and configuration check each other, and nothing is guessed: an ambiguous call is stored as unmatched |
+| Make a link, or a `Requests` edge, from a shared network alone | Rejected | Six Acme services share one network, and most pairs have no dependency (ADR 0025) |
+| A `Requests` edge to the route, narrowed by the host in the call when it names a service on a shared network (ADR 0025), then by declared links, with a warning when a cross-project match has no declared link | Adopted | Code and configuration check each other, and nothing is guessed: an ambiguous call is stored as unmatched |
 
 ### 14. Messages and commands are matched like HTTP calls
 
@@ -182,6 +183,7 @@ A producer's `send("invoice.created", ...)` and a consumer's loop over the same 
 
 | Considered | Outcome | Reason |
 |---|---|---|
+| Find the broker from the host in the connection argument, resolved through shared networks (ADR 0025) | Adopted | The caller's project need not list the stack, and two brokers are told apart by network |
 | Create topics and queues from the names found in code | Rejected | A name in code can be a typo or another environment's topic. Topics stay declared (ADR 0004); a name with no declared topic is a warning |
 | Let reach follow `Sends` and `Receives` | Rejected | Sending a message does not run the handler in this process. The walk across a topic belongs to `impact`, which says it crosses one |
 | Link a service to its binary only | Rejected | `impact` would name every service that runs a binary, even one that runs another of its commands |

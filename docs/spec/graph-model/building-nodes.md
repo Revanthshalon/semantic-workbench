@@ -112,4 +112,4 @@ The tests of the rules these constructors check are in the features that own the
 
 | Question | Blocks |
 |---|---|
-| How is `Node::declared` stopped from building a `NodeKind::Binary`, which would skip N9's check of the framework against the project's language? Options: (1) a runtime `Err` naming N9; (2) a runtime `Err` with a new rule N11; (3) a `DeclaredKind` enum without `Binary`, so the mistake cannot compile. To be decided with the code in front of the owner | `declared_refuses_binary` |
+| How is `Node::declared` stopped from building a `NodeKind::Binary`, which would skip N9's check of the framework against the project's language? Options: (1) a runtime `Err` naming N9; (2) a runtime `Err` with a new rule N12; (3) a `DeclaredKind` enum without `Binary`, so the mistake cannot compile. To be decided with the code in front of the owner | `declared_refuses_binary` |

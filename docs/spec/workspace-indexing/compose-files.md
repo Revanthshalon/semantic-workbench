@@ -7,7 +7,7 @@ Depends on: none
 
 ## Objective
 
-A stack is described by one compose file or several, given to Docker in order. This feature finds a project's compose files when the configuration lists none, reads a stack's files, and merges them as Docker does, a later file overriding an earlier one. It keeps only what the graph uses: each service's build context, target, Dockerfile, build arguments, entrypoint, command and networks, each network's name, and where each service and network is written. It reads text only and knows nothing of the configuration. When it is done, `read_compose` gives the three Acme Shop stacks as the tests below describe, and `discover_compose_files` finds billing's and ledger's files.
+A stack is described by one compose file or several, given to Docker in order. This feature finds a project's compose files when the configuration lists none, reads a stack's files, and merges them as Docker does, a later file overriding an earlier one. It keeps only what the graph uses: each service's build context, target, Dockerfile, build arguments, entrypoint, command, networks, container name and network aliases, each network's name, and where each service and network is written. It reads text only and knows nothing of the configuration. When it is done, `read_compose` gives the three Acme Shop stacks as the tests below describe, and `discover_compose_files` finds billing's and ledger's files.
 
 ## Interface
 
@@ -36,6 +36,12 @@ pub struct ComposeService {
     /// The networks the service joins, by key. Empty when `network_mode` is `host` or `none`.
     pub networks: Vec<String>,
     pub network_mode: Option<String>,
+    /// `container_name`, as written. `None` when absent or when it holds `${`.
+    pub container_name: Option<String>,
+    /// The `aliases` under each network the service joins in mapping form, keyed by the network
+    /// key as written in the files. Each list is sorted and deduplicated. Values that hold `${`
+    /// are dropped. A network in list form has no entry.
+    pub aliases: BTreeMap<String, Vec<String>>,
     /// Where the service is written: the first file that defines it.
     pub location: ComposeLocation,
 }
@@ -89,7 +95,7 @@ pub fn whole_span(text: &str) -> Span;
 |---|---|---|
 | WC1 | `discover_compose_files` returns the first of `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml` that is present, followed by its override file when that is present: `compose.override.yaml`, `compose.override.yml`, `docker-compose.override.yaml` or `docker-compose.override.yml`, with the same stem and extension. With none present it returns nothing | Indexer |
 | WC2 | Files are merged in the order given. A later file adds the services and networks an earlier one lacks | Indexer |
-| WC3 | A later file that repeats a service replaces that service's build target and command | Indexer |
+| WC3 | A later file that repeats a service replaces that service's build target, command and `container_name`. Its `aliases` are added to the earlier ones, per network key | Indexer |
 | WC4 | A `command` written as a list is joined with single spaces: `["uvicorn", "billing.api:app"]` gives `uvicorn billing.api:app` | Indexer |
 | WC5 | `build: <path>` is read as `build: {context: <path>}` | Indexer |
 | WC6 | A service's `networks` are read from a list or from the keys of a mapping. A service that lists no network, and gives no `network_mode`, joins `default`. A `default` network exists in every stack, with `Unstated` and no location, even when no file declares it | Indexer |
@@ -99,6 +105,8 @@ pub fn whole_span(text: &str) -> Span;
 | WC10 | A service's or network's location is in the first file that defines it. Its span starts at the column of its key, on the key's line, and ends at the end of the last line that is not blank and is indented further than the key | Indexer |
 | WC11 | `whole_span` ends at the last line and its length in characters. A final newline does not start a line. An empty text gives line 1, column 0 to line 1, column 0 | Indexer |
 | WC12 | A file that is not valid YAML gives `ComposeError::Syntax` naming that file. Nothing is merged | Indexer |
+| WC13 | A service's `container_name` is kept as written. A value that contains `${` is dropped: `container_name` is `None` | Indexer |
+| WC14 | A service's `aliases` are kept per network, as Docker resolves them: a map from the network key as written to the `aliases` list under that network in mapping form (`networks: {backbone: {aliases: [billing]}}`). Each list is sorted and deduplicated. A network written in list form has no entry. A value that contains `${` is dropped, and a network left with no value has no entry. An alias is looked up only on its own network in [networks](./networks.md#host-names) | Indexer |
 
 ## Behaviour
 
@@ -122,6 +130,8 @@ gives `name == Some("acme-infra")`, services `kafka` and `postgres` with no buil
 **Discovery.** Given `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml` and `compose.override.yaml`, it returns `compose.yaml`, then `compose.override.yaml`. Given only `docker-compose.yml`, as in billing and ledger, it returns `docker-compose.yml` (WC1).
 
 **Two files.** A first file with `api: {build: {context: ., target: dev}}` and a second with `api: {build: {target: api}}, worker: {build: .}` give `api` with target `api`, and two services (WC2, WC3).
+
+**Host names.** A service `api` with `container_name: billing_api` and `networks: {backbone: {aliases: [billing, billing-api]}, default: {aliases: [billing]}}` gives `container_name == Some("billing_api")` and `aliases == {"backbone": ["billing", "billing-api"], "default": ["billing"]}` (WC13, WC14). Acme's three files write neither, so every Acme service has `container_name == None` and no aliases.
 
 **Not followed.** A file with `include:` and a service with `extends:` gives `skipped_keys == ["include", "extends"]` (WC9). The use case logs one line per key ([index-workspace-layer](./index-workspace-layer.md)).
 
@@ -150,6 +160,10 @@ gives `name == Some("acme-infra")`, services `kafka` and `postgres` with no buil
 | `rule_wc10_service_span_covers_its_entry` | Unit | A block-style service of three lines spans from its key's column to the end of its third line |
 | `rule_wc11_whole_span_of_text` | Unit | `"a\nbc\n"` gives 1:0 to 2:2; `""` gives 1:0 to 1:0 |
 | `rule_wc12_broken_yaml_is_an_error` | Unit | `ComposeError::Syntax` naming the file |
+| `rule_wc13_container_name_is_kept_unless_variable` | Unit | `container_name: billing_api` is kept; `container_name: "${NAME}"` gives `None` |
+| `rule_wc14_aliases_are_kept_per_network` | Unit | Aliases under two networks give two entries, each sorted and deduplicated; list-form networks give no entry; an alias holding `${` is dropped |
+| `rule_wc3_later_file_replaces_container_name_and_adds_aliases` | Unit | Two files for one service: the second's `container_name` wins; the aliases of both are present under their network keys |
+| `acme_files_have_no_host_names` | Unit | No Acme service has a `container_name` or aliases |
 
 ## Out of scope (deferred)
 
@@ -162,7 +176,7 @@ gives `name == Some("acme-infra")`, services `kafka` and `postgres` with no buil
 | Question | Blocks |
 |---|---|
 | Which file's top-level `name` wins when several give one: the last, as Docker does? | WC2 |
-| How a later file merges the fields other than build target and command: `build.context`, `build.dockerfile`, `build.args`, `entrypoint`, `networks`, `network_mode` | WC3 |
+| How a later file merges the fields other than build target, command, `container_name` and `aliases`: `build.context`, `build.dockerfile`, `build.args`, `entrypoint`, `networks`, `network_mode` | WC3 |
 | Is an `entrypoint` written as a list joined with spaces, as `command` is? | WC4 |
 | What a `network_mode` other than `host` or `none` gives, such as `service:api` or `container:x` | WC7 |
 | The `Display` text of `ComposeError::Syntax` | `rule_wc12_broken_yaml_is_an_error` beyond its variant |

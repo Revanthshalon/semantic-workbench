@@ -27,7 +27,7 @@ impl IndexWriter for SqliteWriter { /* ... */ }
 | Step | What happens |
 |---|---|
 | `begin_index(false)` | Opens the write transaction, or returns `StoreError::IndexRunning` at once when another writer holds one. Writes `indexed_at`, the time the index starts, into `meta` |
-| `begin_index(true)` | As above, then drops every table, trigger and index, and creates the schema of format `1` again, inside the same transaction, on a store of any format version |
+| `begin_index(true)` | As above, then drops every table, trigger and index, and creates the schema of format `2` again, inside the same transaction, on a store of any format version |
 | the writes | `replace_file`, `remove_file`, `resolve`, `rebuild_workspace_layer`, `replace_analysis`, each in the transaction |
 | `commit` | Writes `workbench_version`, then commits. Every reader opened afterwards sees the new graph |
 | drop without `commit` | Rolls back every write, `meta` included |
@@ -38,7 +38,7 @@ impl IndexWriter for SqliteWriter { /* ... */ }
 |---|---|---|
 | ST29 | Every write of one index goes through the one writer `begin_index` returned, in one write transaction that `commit` ends. `GraphStore`'s reads see none of it until `commit` | Indexer |
 | ST30 | A writer's own reads, `unresolved` and `call_sites`, see every write the writer has made so far | Indexer |
-| ST31 | `begin_index(true)` drops every table and creates the schema of format `1` again, inside the index's transaction, whatever the store's format version was. A store rebuilt this way holds only what the index then writes | Indexer |
+| ST31 | `begin_index(true)` drops every table and creates the schema of format `2` again, inside the index's transaction, whatever the store's format version was. A store rebuilt this way holds only what the index then writes | Indexer |
 | ST32 | `meta`'s `indexed_at` is the time the index started, written by `begin_index`; `workbench_version` is the version of the `workbench` that commits. Both are committed with the index, or rolled back with it | Indexer |
 
 The rule that one index runs at a time, and that a failed index changes nothing, is [X5](../ground-rules/one-index-at-a-time.md#rules). This feature implements it; its tests are named there and run here.
@@ -53,7 +53,7 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 
 **Stage 2 reads stage 1.** After `replace_file` of billing's `worker.py`, the same writer's `call_sites()` holds the call sites of the new parse (ST30).
 
-**`--force`.** `begin_index(true)` on the indexed Acme Shop empties the store inside the transaction, so a reader still sees the old graph until `commit`, and after `commit` sees only what the forced index wrote (ST31). On a store of format `2`, it gives a store of format `1` ([format-version](./format-version.md)).
+**`--force`.** `begin_index(true)` on the indexed Acme Shop empties the store inside the transaction, so a reader still sees the old graph until `commit`, and after `commit` sees only what the forced index wrote (ST31). On a store of format `1`, it gives a store of format `2` ([format-version](./format-version.md)).
 
 ## Errors
 

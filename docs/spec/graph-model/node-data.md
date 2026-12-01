@@ -7,7 +7,7 @@ Depends on: [names-and-paths](./names-and-paths.md), [positions-and-templates](.
 
 ## Objective
 
-This feature defines the data a node kind holds: a callable's flags and signature, a type declaration, a member, a route, a command, a project's language and a binary's framework. It also defines what each language can express and which framework role suits which kind, and how each kind's qualified name is formed. When it is done, every data type exists with its fields, `Framework::name` drops the app, and this feature defines N9, data that suits the language, and N10, a role that suits the kind; [building-nodes](./building-nodes.md) checks them.
+This feature defines the data a node kind holds: a callable's flags and signature, a type declaration, a member, a route, a command, a service's host names and aliases, a project's language and a binary's framework. It also defines what each language can express and which framework role suits which kind, and how each kind's qualified name is formed. When it is done, every data type exists with its fields, `Framework::name` drops the app, and this feature defines N9, data that suits the language, N10, a role that suits the kind, and N11, a service's host names and aliases; [building-nodes](./building-nodes.md) checks them.
 
 ## Interface
 
@@ -39,6 +39,8 @@ The fields:
 | `path` (command) | list of text | The subcommand words below the program, such as `["replay"]`. Empty for the program itself |
 | `help` | text, optional | The help text given to the parser |
 | `options` | list of text | Each option and positional argument, as written: `--from`, `source` |
+| `hosts` | list of text | `Service` and `ExternalService` only: the service's `container_name` and nothing else, so none or one entry. It names the service on every network it joins, as the compose reader keeps it ([compose-files](../workspace-indexing/compose-files.md)). The compose key is not repeated here: it is the node's name. Sorted, without duplicates. Defaults to empty. It is not part of the node's id |
+| `aliases` | map of text to list of text | `Service` and `ExternalService` only: from a `Network` node's qualified name (the real name, or the stack-local key for a network with no real name) to the aliases declared on that network. Each list is sorted and without duplicates, and an empty list is dropped. Defaults to empty. It is not part of the node's id |
 
 ```rust
 // node/data.rs. Public fields: these keep no rule alone. Rules that tie them to a kind
@@ -67,6 +69,17 @@ pub struct Doc { pub doc: Option<String> }
 pub struct RouteData { pub method: HttpMethod, pub path: Template, pub status_code: Option<u16>, pub tags: Vec<String> }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandData { pub program: String, pub path: Vec<String>, pub help: Option<String>, pub options: Vec<String> }
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ServiceData {
+    pub hosts: Vec<String>,                      // on every network: the container_name only. Sorted, deduplicated (N11)
+    pub aliases: BTreeMap<String, Vec<String>>,  // by Network qualified name. Lists sorted, deduplicated, no empty list (N11)
+}
+impl ServiceData {
+    pub fn new(
+        hosts: impl IntoIterator<Item = String>,
+        aliases: impl IntoIterator<Item = (String, Vec<String>)>,
+    ) -> Result<ServiceData, DomainError>;
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProjectData { pub language: Language }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,6 +151,7 @@ A role suits only some kinds (rule N10):
 |---|---|---|
 | N9 | A code node's data suits the language of the file it is parsed from, and a binary's framework suits its project's language, as in the language table. The language is given when the node is built and is not stored on it | Build |
 | N10 | A role suits the kind, as in the role table. `app` is given only when `framework` is `Fastapi` | Build for the role, Type for `app` |
+| N11 | A `Service` or `ExternalService` holds `hosts`, the names it has on every network (the `container_name` only, so none or one), and `aliases`, its names on one network each, keyed by the `Network` node's qualified name. No text is empty. Every list is sorted and without duplicates, and a key with an empty list is dropped. The compose key is not in `hosts`. Neither field is part of the node's id | Build |
 
 How the node constructors check them:
 
@@ -145,11 +159,13 @@ How the node constructors check them:
 |---|---|
 | N9 | Python with `Protected` or `Internal`, or with `Angular`. TypeScript with `Fastapi` |
 | N10 | `App` or `Router` off a `Variable`. `Middleware`, `ExceptionHandler`, `LifecycleHook` or `Fixture` off a `Function` or `Method`. `Model` off a `Class` |
+| N11 | An empty text in `hosts`, in an alias, or as a network key. Unsorted or repeated values are sorted and deduplicated, and a key with an empty list is dropped, none refused |
 
 How the type keeps the Type part:
 
 | Rule | How the type keeps it |
 |---|---|
+| N11, for the kind | `hosts` and `aliases` are fields of `ServiceData`, which `Service` and `ExternalService` hold, and of no other data |
 | N10, for `app` | `app` is a field of `Framework::Fastapi` and of no other variant |
 
 ## Behaviour
@@ -157,6 +173,9 @@ How the type keeps the Type part:
 - N9 and N10 are checked by `Node::parsed`, `Node::declared` and `Node::binary`, defined in [building-nodes](./building-nodes.md). `Node::parsed` takes the language from `ParsedFrom::Source`. `Node::binary` takes its project's `Language`. Neither stores the language.
 - A Python `Method` with `Protected` is refused with N9.
 - `Node::binary` with `Angular` and `Python` is refused with N9. `Fastapi` and `Python` is accepted.
+- `ServiceData::new` built from aliases `{"net": ["billing", "api", "billing"]}` holds `{"net": ["api", "billing"]}`: sorted, deduplicated (N11). An empty text entry is refused with N11.
+- Aliases `{"acme-backbone": ["billing", "api", "billing"], "edge": []}` hold `{"acme-backbone": ["api", "billing"]}`: sorted, deduplicated, and the empty list is dropped (N11). An empty alias or key is refused with N11.
+- `aliases` is keyed by the `Network` node's qualified name: the real name when known, else the stack-local key. The workspace layer fills it ([networks](../workspace-indexing/networks.md)).
 - A `Function` with role `Router` is refused with N10. A `Variable` with role `Router` is accepted.
 - `Framework::name` drops the data: `Fastapi { app: Some(..) }.name()` is `FrameworkName::Fastapi`. `NoFramework` is stored as `none`.
 
@@ -165,6 +184,7 @@ How the type keeps the Type part:
 | Condition | Error or code | Exit code |
 |---|---|---|
 | Data that the language cannot express, or a binary's framework that does not suit its project's language | `DomainError::Rule { rule: RuleId::N9, message }`, printed as `rule N9: <message>` | `n/a` |
+| An empty text in a service's `hosts`, an alias, or a network key | `DomainError::Rule { rule: RuleId::N11, message }`, printed as `rule N11: <message>` | `n/a` |
 | A role on a kind the role table does not give it | `DomainError::Rule { rule: RuleId::N10, message }`, printed as `rule N10: <message>` | `n/a` |
 
 ## Success criteria
@@ -178,6 +198,9 @@ The N9 and N10 tests build nodes through the constructors of [building-nodes](./
 | `rule_n9_binary_framework_suits_project_language` | Unit | `Node::binary` with `Angular` and `Python` is refused with N9. `Fastapi` and `Python` is accepted |
 | `rule_n10_router_role_only_on_variable` | Unit | A `Function` with role `Router` is refused with N10 |
 | `rule_n10_accepts_router_role_on_variable` | Unit | A `Variable` with role `Router` is accepted |
+| `rule_n11_hosts_and_aliases_sorted_and_deduplicated` | Unit | `ServiceData::new` with hosts `["b-name", "b-name"]` and aliases `{"net": ["billing", "api", "billing"]}` holds hosts `["b-name"]` and aliases `{"net": ["api", "billing"]}`. An empty text entry, alias or key is refused with N11 |
+| `rule_n11_empty_alias_list_is_dropped` | Unit | Aliases `{"net": []}` hold `{}` |
+| `service_hosts_and_aliases_not_in_id` | Unit | Two `Service` nodes with the same compose key and different `hosts` or `aliases` have the same id |
 
 ## Out of scope (deferred)
 

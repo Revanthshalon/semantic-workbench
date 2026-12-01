@@ -201,7 +201,7 @@ A shared stack belongs to no single project, for example one that starts a datab
 | Field | Required | Default | Meaning |
 |---|---|---|---|
 | `files` | yes | | The stack's compose files, in the order Docker is given them |
-| `projects` | yes | | Every project that uses this stack |
+| `projects` | no | none | The projects that use this stack. Optional because a project mapped in `services`, or built from a build context in the stack, uses it anyway, and a message broker is found through the shared network |
 | `name` | no | the `name` in the files, else the first file's folder name | The Compose name the stack runs under |
 | `networks` | no | none | Real names for networks the files cannot name |
 | `services` | no | none | Which project and binary a service belongs to, when the files do not say |
@@ -216,6 +216,7 @@ Docker runs a stack under a Compose name.
 
 - **Set `name` only when the name is given outside the files,** with `docker compose -p` or `COMPOSE_PROJECT_NAME`.
 - **A stack named after its folder can have another name on another machine,** where the repository was cloned under another folder name. When a link names such a stack with `stack`, `index` warns (`StackNamedAfterFolder`). A `name` in the compose file, or here, removes the warning.
+- **A shared stack that no project uses gets a warning.** Leave `projects` out of a `compose` entry only when a `services` mapping or a build context ties a project to it; otherwise `index` warns (`SharedStackUnused`) and the stack gets no `Uses` edge.
 - **No two stacks may have the same Compose name.** Files that run under one name belong in one entry.
 - **The same service name in two stacks is two services.**
 - **A network with no stated name** is called `<Compose name>_<network>` by Docker, which is why the Compose name must be right.
@@ -238,7 +239,7 @@ services:
 ```
 
 - Each key must be a service in that stack's files.
-- A `project` named here must also be in the stack's `projects` list.
+- When the stack gives `projects`, a `project` named here must also be in that list.
 - `binary` is optional. Without it the service is tied to the project only.
 - This is how one Dockerfile that builds several images is captured: several services, the same project, different binaries.
 
@@ -317,7 +318,7 @@ The shape that is checked:
 3. There is at least one project. Each project `id` is kebab-case and unique.
 4. No project path is the same as, or inside, another's.
 5. `dependency_manager` suits `language`. A binary's `framework` suits its project's `language`: `fastapi` with `python`, `angular` with `typescript`, `none` with either. `app` appears only on a binary whose `framework` is `fastapi`, and has the form `module:attribute`.
-6. Every project named in `dependencies.local`, `links`, `compose[].projects` or `compose[].services` exists. A dependency or a link never names its own project.
+6. Every project named in `dependencies.local`, `links`, `compose[].projects` (when given) or `compose[].services` exists. A dependency or a link never names its own project.
 7. Every `binary` named exists in the project it refers to. Binary names are unique within a project.
 8. `import_names` are unique across the workspace.
 9. A link has exactly one of `service` or `project`. `stack` appears only with `service`. `name` and `role` appear only, and always, with `topic` and `queue`. `topic`, `queue` and `database` have a `service` target.
@@ -330,7 +331,7 @@ The shape that is checked:
 
 14. Every key under `services` is a service in that stack's files.
 15. Every key under `networks` is a network in that stack's files.
-16. A service mapped to a project in a shared stack has that project in the stack's `projects` list.
+16. When a shared stack gives `projects`, a service mapped to a project in it has that project in the list.
 17. No `exclude` pattern matches a binary's `entry`.
 18. A link's `service` exists, in the named `stack` when one is given. If the name is in more than one stack, the link gives `stack`.
 19. Every binary's `entry` file exists.

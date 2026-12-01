@@ -55,7 +55,7 @@ A configuration `services` mapping is defined in [stacks of configuration](../co
 | Id | Rule | Enforced |
 |---|---|---|
 | WV1 | A service with a `services` mapping takes the mapping's project, or the stack's owner on a project's own stack, and the mapping's binary when it names one: `Runs` with `Declared` | Indexer |
-| WV2 | A service with no mapping and a build context takes the project whose folder is the build context, resolved from the folder of the stack's first compose file | Indexer |
+| WV2 | A service with no mapping and a build context takes the project whose folder is the build context, resolved from the folder of the stack's first compose file. The project then `Uses` the stack ([WS7](./stacks.md)) | Indexer |
 | WV3 | When the mapping names no binary, a binary of the service's project whose name equals the service's build target is the one it runs: `Runs` with `Compose` | Indexer |
 | WV4 | When neither the mapping nor the build target names a binary, the service runs the binary of its project whose entry its program runs, with the provenance of its command line: `Module(m)` matches an entry whose module path is `m` or `m.__main__`; `File(p)` and `AppFile(p)` an entry equal to `p`; `Script` the module before the `:` of its target, as `Module`; `App { module, .. }` an entry whose module path is `module` | Indexer |
 | WV5 | A service whose project is known and whose binary is not is `BuiltFrom` the project: with `Declared` when the mapping named the project, else `Compose` | Indexer |
@@ -64,7 +64,7 @@ A configuration `services` mapping is defined in [stacks of configuration](../co
 | WV8 | A service gives a `Service` node, and an external service an `ExternalService` node: `Parsed` from its location with `ParsedFrom::Compose`, in its stack's `Stack` scope, with its compose name as name and qualified name | Indexer |
 | WV9 | `Runs` gives a `Runs` edge from the service to the binary, and `BuiltFrom` a `BuiltFrom` edge from the service to the project, each with the role's provenance | Indexer |
 | CF14 | Every key under a stack's `services` in the configuration is a service in that stack's files. A key that is not gives a `ConfigProblem` with `ConfigRule::Cf14` | Indexer |
-| CF16 | A service mapped to a project in a shared stack has that project in the stack's `projects` list. One that does not gives a `ConfigProblem` with `ConfigRule::Cf16` | Indexer |
+| CF16 | When a shared stack gives `projects`, a service mapped to a project in it has that project in the list. One that does not gives a `ConfigProblem` with `ConfigRule::Cf16` | Indexer |
 
 CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) and [E10](../graph-model/graph-validation.md#edge-rules) hold for what this feature gives.
 
@@ -89,7 +89,7 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 
 **A variable context.** `build: ${SRC}/api` with no mapping gives one `ConfigProblem` with `ConfigRule::Cf26`, naming the service (WV7). With a mapping, the mapping is used.
 
-**Wrong keys.** A mapping key `billing` in a stack whose files have no service `billing` breaks CF14. A shared-stack mapping to `web-app` when the stack's `projects` are `[billing-api, ledger-api]` breaks CF16.
+**Wrong keys.** A mapping key `billing` in a stack whose files have no service `billing` breaks CF14. A shared-stack mapping to `web-app` when the stack's `projects` are `[billing-api, ledger-api]` breaks CF16. A shared stack with no `projects` is not checked.
 
 ## Errors
 
@@ -114,6 +114,8 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 | `rule_wv9_runs_edges` | Unit | Through `build_workspace_layer`: four `Runs` edges, with `Compose`, `Compose`, `Dockerfile` and `Compose` for billing `api`, billing `worker`, ledger `api` and ledger `consumer`; no `BuiltFrom` |
 | `rule_cf14_unknown_service_key` | Unit | One problem, `ConfigRule::Cf14` |
 | `rule_cf16_project_not_in_the_stack` | Unit | One problem, `ConfigRule::Cf16` |
+| `rule_cf16_checked_when_projects_given` | Unit | A mapped project missing from a given `projects` is a `ConfigProblem` `Cf16` |
+| `rule_cf16_skipped_without_projects` | Unit | A shared stack with no `projects` and a mapping gives no problem |
 
 ## Out of scope (deferred)
 

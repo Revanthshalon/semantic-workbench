@@ -65,7 +65,7 @@ The indexer turns the configuration, the dependency manager files and the compos
 | W6 | Match each service to its project and binary. A service with no build context and no mapping is an external service | R1 | Decided | `index` |
 | W7 | Record which services share a network | R1 | Decided | `index`, `neighbors` |
 | W8 | Create topic and queue nodes, and link edges, from declared links | R1 | Decided | `index`, `neighbors`, `impact` |
-| W9 | Warn about: a link between services that share no network, a network name that cannot be resolved, a dependency path that is not a listed project, a stack named after its folder that a link names. Each warning is stored with a code, the node it is about and a message | R1 | Decided | `index`, `status` |
+| W9 | Warn about: a link between services that share no network, a network name that cannot be resolved, a dependency path that is not a listed project, a stack named after its folder that a link names, a shared stack that no project uses. Each warning is stored with a code, the node it is about and a message | R1 | Decided | `index`, `status` |
 | W10 | Discover local dependencies from npm, pnpm, yarn and bun files | R2 | Decided | `index`, `deps` |
 | W11 | Find message producers and consumers in Python code (`kafka-python`, `aiokafka`, `confluent-kafka`, `pika`, `aio-pika`, `redis` streams) and match each to the declared topic or queue it uses, with the class it carries. A name with no declared topic is a warning. See [python-parsing.md](./python-parsing.md#messages) | R1 | Decided | `index`, `node`, `impact`, `status` |
 | W12 | Suggest runtime links with an LLM, stored as inferred edges until confirmed | Later | Decided | its own command, not designed |
@@ -73,6 +73,7 @@ The indexer turns the configuration, the dependency manager files and the compos
 | W14 | Find HTTP client calls in Python code (`httpx`, `requests`, `aiohttp`, `websockets`, `urllib`, FastAPI's `TestClient`), including calls made inside helpers and client classes, and match each to the route it calls, across projects. Declared links narrow the candidates; a cross-project match with no declared link is a warning. See [python-parsing.md](./python-parsing.md#stage-2d-match-http-calls-to-routes) | R1 | Decided | `index`, `node`, `impact`, `status` |
 | W15 | Link a compose service to the command it runs, from its `command` and `entrypoint`, else its Dockerfile's `CMD` and `ENTRYPOINT`, a `python -m` module, a file path or a script in `pyproject.toml`. An unknown command is a warning. See [python-parsing.md](./python-parsing.md#commands) | R1 | Decided | `index`, `node`, `impact`, `status` |
 | W16 | Read each built service's Dockerfile: stages, `ENTRYPOINT`, `CMD`, `ARG` and `ENV`, with compose overrides and wrappers, to work out the command line it runs. It names the service's binary when nothing else does, its framework, and the command it invokes. See [python-parsing.md](./python-parsing.md#the-command-a-service-runs) | R1 | Decided | `index`, `node`, `status` |
+| W17 | Resolve a host named in code (an HTTP URL or a broker address) to the services that share a network with the caller, to narrow matches and name the link to add. See [ADR 0025](./adrs/0025-hosts-in-code-are-resolved-through-shared-networks.md) | R1 | Decided | `index` |
 
 ## I. Code indexing
 

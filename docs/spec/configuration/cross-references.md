@@ -29,7 +29,7 @@ None. The rules are checked by `validate` ([validated-model](./validated-model.m
 
 | Id | Rule | Enforced |
 |---|---|---|
-| CF6 | Every project named in `dependencies.local`, `links`, `compose[].projects` or `compose[].services` exists. A dependency or a link never names its own project | Build |
+| CF6 | Every project named in `dependencies.local`, `links`, `compose[].projects` (when given) or `compose[].services` exists. A dependency or a link never names its own project | Build |
 | CF7 | Every `binary` named exists in the project it refers to. Binary names are unique within a project | Build |
 | CF8 | `import_names` are unique across the workspace | Build |
 

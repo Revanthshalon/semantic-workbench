@@ -59,6 +59,17 @@ _Avoid_: Compose project name, stack id
 **Network**:
 A named container network that services join; services on the same network can reach each other.
 
+**Host name**:
+The name code uses to reach a service on a Docker network: its compose key, its `container_name`, or an alias on that network. Resolved by WN9 ([networks](spec/workspace-indexing/networks.md)).
+_Avoid_: Hostname, address
+
+**Alias**:
+A network alias in a compose file. It names a service only on the network it is declared under ([networks](spec/workspace-indexing/networks.md)).
+_Avoid_: Host alias, DNS name
+
+**Common network**:
+A network two services both join: the same known real name, or the same nameless network in the same stack (WK6, see [networks](spec/workspace-indexing/networks.md)). "Shared network" means the same.
+
 **External service**:
 A service that runs a stock image and belongs to no project, such as a database or a message broker.
 _Avoid_: Stock image, external container, infrastructure

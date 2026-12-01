@@ -58,7 +58,7 @@ The types named under Errors and Success criteria, such as `Outcome`, `LocateErr
 | `operational_support_is_refused` | Binary | `manual --mode operational-support` exits `1`, with "not available yet" on standard error (X3) |
 | `invalid_configuration_exits_1_and_lists_every_problem` | Binary | Exit code `1`, and both problems on standard error (X3) |
 | `query_before_index_says_to_index` | Binary | Exit code `1`, and `workbench index` in the message (X3) |
-| `wrong_format_version_is_refused` | Store | With `format_version` set to `2`, opening the store is refused with `StoreError::WrongFormat`, and the message says to run `workbench index --force` (X3) |
+| `wrong_format_version_is_refused` | Store | With `format_version` set to a value other than the current `FORMAT_VERSION`, opening the store is refused with `StoreError::WrongFormat`, and the message says to run `workbench index --force` (X3) |
 
 The workspace-location errors are proven by tests owned by [configuration: workspace-location](../configuration/workspace-location.md): `no_workspace_exits_1_and_names_the_flag`, `nothing_found_names_the_flag_and_the_variable` and `flag_without_dot_workbench_is_an_error`.
 

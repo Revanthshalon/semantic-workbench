@@ -46,6 +46,7 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 | `MessageWithoutLink` | A producer or consumer names a topic or queue that is not declared, or one the caller's project declares no link for | The node that sends or receives |
 | `CommandNotFound` | A compose service's command words name no `Command` of the binary it runs | The service |
 | `StackNamedAfterFolder` | A stack's Compose name comes from its first file's folder, because neither its compose files nor the configuration give a `name`, and a link names that stack with `stack` | The stack |
+| `SharedStackUnused` | A shared stack, from the top-level `compose` list, is used by no project: it lists no `projects`, no project is mapped in its `services`, and no service builds from a project folder | The stack |
 
 ### Rust
 
@@ -54,7 +55,7 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 pub enum WarningCode {
     NetworkNameUnknown, LinkWithoutSharedNetwork, DependencyPathNotAProject, FrameworkMismatch,
     FrameworkAppNotFound, EntryCommandMismatch, DockerfileUnreadable, FlowRoundLimit,
-    HttpCallWithoutLink, MessageWithoutLink, CommandNotFound, StackNamedAfterFolder,
+    HttpCallWithoutLink, MessageWithoutLink, CommandNotFound, StackNamedAfterFolder, SharedStackUnused,
 }
 pub struct Warning { code: WarningCode, subject: Option<NodeId>, message: String }
 impl Warning {

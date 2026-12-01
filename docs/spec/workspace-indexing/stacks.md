@@ -2,12 +2,12 @@
 
 Status: draft
 Module: [`workspace-indexing`](./README.md)
-Capabilities: `W4`, `W9` (`StackNamedAfterFolder`)
+Capabilities: `W4`, `W9` (`StackNamedAfterFolder`, `SharedStackUnused`)
 Depends on: [compose-files](./compose-files.md)
 
 ## Objective
 
-A stack is all the services that run together under one Compose name. This feature decides which stacks exist, each stack's Compose name, and whether that name was read or declared, and links each project to the stacks it uses. The Compose name matters: it is part of every service's id, and Docker puts it in front of every network with no stated name. A name taken from a folder holds only while the repository is cloned under that folder name, so a link that names such a stack gets a warning. When it is done, Acme Shop has the stacks `acme-infra`, `billing-api` and `ledger`, four `Uses` edges, and one `StackNamedAfterFolder` warning about `billing-api`.
+A stack is all the services that run together under one Compose name. This feature decides which stacks exist, each stack's Compose name, and whether that name was read or declared, and links each project to the stacks it uses, whether the shared stack lists the project, maps one of its services to it, or builds it. The Compose name matters: it is part of every service's id, and Docker puts it in front of every network with no stated name. A name taken from a folder holds only while the repository is cloned under that folder name, so a link that names such a stack gets a warning. When it is done, Acme Shop has the stacks `acme-infra`, `billing-api` and `ledger`, four `Uses` edges, and one `StackNamedAfterFolder` warning about `billing-api` (and none for `SharedStackUnused`: `acme-infra` lists its projects).
 
 ## Interface
 
@@ -62,9 +62,11 @@ The configuration's stacks, `compose[]` and `projects[].compose`, are defined in
 | WS3 | A stack whose name comes from the configuration is `Declared`. Otherwise it is `Parsed` from its first file, with that file's whole span ([WC11](./compose-files.md#rules)) and `ParsedFrom::Compose`. Either way it has the `Workspace` scope, and its name and qualified name are its Compose name | Indexer |
 | WS4 | Two halves of [CF11](../configuration/stacks.md#rules) can be known only once the files are found and read, and are reported here as a `ConfigProblem` with `ConfigRule::Cf11`: a Compose name read from a file or a folder that equals another stack's Compose name, and a compose file found by default ([WC1](./compose-files.md#rules)) that is already a file of another stack | Indexer |
 | WS5 | A project's own stack gives a `Uses` edge from the project to it, with `Compose`. Each project in a shared stack's `projects` gives a `Uses` edge from the project to that stack, with `Declared` | Indexer |
+| WS7 | A project that is mapped in a shared stack's `services`, or whose folder is the build context of a service of that stack ([WV2](./service-matching.md#rules)), also uses the stack, whether or not it is in `projects` (which is optional). A mapping gives a `Uses` edge with `Declared`; a build context gives one with `Compose`. A project that gets an edge from more than one of these, or from `projects`, still gets one edge, with the strongest provenance in the order `Compose`, then `Declared` | Indexer |
 | WS6 | A stack whose name comes from its first file's folder, and that some link names with `stack`, gives one `StackNamedAfterFolder` warning whose subject is the stack. Its message is `Stack <name> takes its Compose name from the folder of <first file>, and <project>'s link names it; add a name to that compose file or the configuration.` | Indexer |
+| WS8 | A shared stack that is used by no project gives one `SharedStackUnused` warning whose subject is the stack: it has no `projects` (not given, or empty), no project is mapped in its `services`, and no service of it has a project's folder as its build context (WS5, WS7). The index goes on. Its message is `stack <name> is used by no project; add projects: [...] to its compose entry` | Indexer |
 
-The tests of WS3 and WS5 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)).
+The tests of WS3, WS5, WS7 and WS8 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)).
 
 ## Behaviour
 
@@ -107,7 +109,12 @@ A `name` in billing's compose file, or in a `compose` block on billing, removes 
 | `rule_ws4_two_stacks_with_one_compose_name` | Unit | One problem, `ConfigRule::Cf11` |
 | `rule_ws4_default_file_claimed_by_a_shared_stack` | Unit | A shared stack listing `../billing-api/docker-compose.yml`, which billing's own stack finds by default, gives one problem, `ConfigRule::Cf11` |
 | `rule_ws5_uses_edges` | Unit | Through `build_workspace_layer`: four `Uses` edges, two `Compose` to own stacks and two `Declared` to `acme-infra` |
+| `rule_ws7_mapped_project_outside_projects_uses_the_stack` | Unit | A shared stack with no `projects` and `services: {api: {project: billing-api}}` gives a `Declared` `Uses` edge from `billing-api` |
+| `rule_ws7_build_context_project_uses_the_stack` | Unit | A shared stack with no `projects`, holding a service whose build context is `billing-api`'s folder, gives a `Compose` `Uses` edge from `billing-api` |
+| `rule_ws7_listed_and_mapped_project_gets_one_edge` | Unit | A project both in `projects` and mapped gets one `Uses` edge to the stack |
 | `rule_ws6_folder_named_stack_that_a_link_names_warns` | Unit | Billing's stack gives one `StackNamedAfterFolder` with the message above. A folder-named stack that no link names gives none |
+| `rule_ws8_external_only_stack_without_projects_warns` | Unit | A shared stack of `kafka` and `postgres` only, with no `projects`, no `services` mapping and no build context, gives one `SharedStackUnused` about the stack and no `Uses` edge |
+| `rule_ws8_listed_projects_give_no_warning` | Unit | The same stack with `projects: [billing-api]` gives no `SharedStackUnused`. Acme's `acme-infra` gives none |
 
 ## Out of scope (deferred)
 

@@ -345,7 +345,7 @@ The configuration fills exactly the gaps in the right-hand column.
 version: 1
 compose:
   - files: [docker-compose.yml]       # the shared infrastructure stack
-    projects: [billing-api, ledger-api]
+    projects: [billing-api, ledger-api]   # optional; kept so billing and ledger get Uses edges (kafka and postgres are external, so nothing else ties them)
 projects:
   - id: shared-api
     path: ../shared-api
@@ -394,7 +394,7 @@ Points to notice:
 - **`stack: billing-api` on the web-app link is required,** because a service named `api` exists in two stacks.
 - **That stack name comes from a folder name.** It holds only while the repository is cloned as `billing-api`. Because web-app's link names the stack, `index` warns about it (`StackNamedAfterFolder`). A `name` in billing's compose file removes the warning.
 - **Local dependencies are not written.** The indexer reads them from each project's `pyproject.toml`. Both APIs depend on `shared-api`.
-- **`kafka` and `postgres` take no entry anywhere.** They are read from the infrastructure file as external services.
+- **`kafka` and `postgres` take no entry anywhere.** They are read from the infrastructure file as external services. Code indexing finds `kafka` as the broker through the shared network `acme-backbone` ([MS4](./spec/code-indexing/message-matching.md#rules), [WN9](./spec/workspace-indexing/networks.md#rules)), not through the stack's `projects`. Acme still lists them: without the list the broker is found the same way, but billing and ledger lose their `Uses` edges to `acme-infra`, because a stack of external services has no mapping or build context to tie a project to it ([WS7](./spec/workspace-indexing/stacks.md#rules)).
 - **No binary has a `framework`, except web-app's.** Billing's and ledger's `api` are found to be FastAPI from their Dockerfiles. The worker and the consumer are plain binaries.
 
 ## How networks work
@@ -431,6 +431,17 @@ flowchart TB
 - **`web-app` runs on the host,** so it has no network and its link is not checked.
 
 Networks say who can talk. Links say who does talk, and how.
+
+**Host names in code.** On a network, a service's host name is its compose key, so the indexer can resolve a host written in code ([WN9](./spec/workspace-indexing/networks.md#rules)). Acme's compose files set no `container_name` and no aliases, so the keys are the only names.
+
+| Caller | Host | Result |
+|---|---|---|
+| billing `worker` | `kafka` | `kafka` of `acme-infra`, on `acme-backbone` |
+| billing `api` | `postgres` | `postgres` of `acme-infra`, on `acme-backbone` |
+| ledger (any binary) | `api` | ambiguous: billing's `api` and ledger's own `api` are both on `acme-backbone`, so a call narrows to both and the path picks one |
+| `web-app` | any | `NoServices`: it runs on the host, so network names do not apply |
+
+`fetch_invoice` exercises this: `BILLING_URL` is a module constant, so its host is `api`. That resolves to both `api` services and narrows the candidates to their routes, and the path then picks billing's `GET /{invoice_id}`: the same edge and warning as before. A resolved host narrows candidates and sharpens warnings; it never creates a link.
 
 ## The resolved graph
 
@@ -684,7 +695,7 @@ Arrows point from the changed class to what it affects, which is against the dir
 2. **Its callers.** Web-app's `admin` calls that service, through a declared link. Ledger's `fetch_invoice` calls the GET route, as the code shows, and so does `test_get_invoice`. That test is the one to run.
 3. **The event contract.** `Invoice` is the payload of `kafka/invoice.created`. Billing's worker sends it in `send_invoice`, and ledger's consumer reads it in `run_consume`, which the `consumer` service runs. Producer and consumer must change together.
 4. **Stored events.** The outbox holds rows written with the old shape. The relay validates each one against `Invoice` before sending, so rows written before the rename fail validation until they are sent or migrated. The graph shows that `outbox.py` and `worker.py` use `Invoice`. It cannot show the rows themselves.
-5. **What is not affected.** Ledger's `api` and billing's `api` share a network, but neither declares a link to the other, and no code in billing calls ledger. So nothing suggests that billing depends on ledger.
+5. **What is not affected.** Ledger's `api` and billing's `api` share a network, but neither declares a link to the other, and no code in billing calls ledger. So nothing suggests that billing depends on ledger. A shared network is not a dependency, and a host that resolves is not a link either ([ADR 0025](./adrs/0025-hosts-in-code-are-resolved-through-shared-networks.md)).
 
 Each step names its evidence. Steps 1 and 3 come from code on both sides. Step 2 mixes code and a declared link. [python-parsing.md](./python-parsing.md#acme-shop-with-fastapi) works through how each stage produces these edges.
 

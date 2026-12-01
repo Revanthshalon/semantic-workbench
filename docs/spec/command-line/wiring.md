@@ -133,7 +133,7 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | `workspace_path_with_spaces_works` | Binary | The fixture copied to a folder named `acme shop é`: `index` and `status` exit `0` (CL32) |
 | `invalid_configuration_keeps_the_store` | Binary | After a good `index`, breaking the configuration: `index` exits `1`, and `status` still reports the previous counts (CL33) |
 | `check_and_init_create_no_store` | Binary | After `init` and `check`: no `.workbench/graph.db` (CL34) |
-| `wrong_format_store_says_to_force` | Binary | With `format_version` set to `2` in the store: `status` exits `1`, and standard error holds `workbench index --force` (CL35) |
+| `wrong_format_store_says_to_force` | Binary | With `format_version` set to a value other than the current `FORMAT_VERSION` in the store: `status` exits `1`, and standard error holds `workbench index --force` (CL35) |
 | `ambiguous_node_lists_the_candidates` | Binary | `node billing-api:api` exits `1`, and standard error lists both nodes (CL36) |
 | `unknown_node_names_what_was_asked` | Binary | `node shared-api:shared_api.models.Nope` exits `1`, and standard error holds `shared_api.models.Nope` (CL36) |
 | `init_twice_refuses_the_second_time` | Binary | Exit code `1`, and `.workbench/config.yml` is unchanged |

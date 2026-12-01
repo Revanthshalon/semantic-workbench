@@ -305,7 +305,8 @@ A receiver is a client when its type, declared or inferred by 2a and 2b, is one 
 | URL argument | Path |
 |---|---|
 | Text: `"/v1/invoices"` or `"http://billing:8000/v1/invoices"` | `/v1/invoices`: whatever follows the host |
-| A template: `f"{BILLING_URL}/v1/invoices/{invoice_id}"` | `/v1/invoices/{?}`. A leading unknown part is taken as the scheme and host |
+| A template: `f"{BILLING_URL}/v1/invoices/{invoice_id}"`, where `BILLING_URL` is a module constant `"http://api:8000"` | Text `http://api:8000/v1/invoices/{?}`: path `/v1/invoices/{?}`, host `api` |
+| A template that begins with an unknown part, such as `f"{os.environ['BILLING_URL']}/v1/invoices/{invoice_id}"` | `/v1/invoices/{?}`. The leading unknown part is taken as the scheme and host, so the host is unknown |
 | Any other value | Its text, as 2b works it out: a constant from another file, a settings default, or a parameter filled at each call site of a helper |
 | A value with no text at all, such as `os.environ["BILLING_URL"]` | `{?}`. The call is kept as an unmatched HTTP call, so it is still listed |
 
@@ -320,8 +321,9 @@ A query string and a trailing slash are ignored.
 
 **Narrowing the candidates**, in this order:
 1. `TestClient(app)`: only the routes of that app.
-2. The calling binary, or else its project, declares `http` links: only routes served by binaries that the linked services run.
-3. Otherwise, every route in the workspace.
+2. The call's host is known text, such as `http://api:8000/...`, and it names a service that shares a network with the caller's project (ADR 0025): only routes served by binaries that those services run. A host built from an unknown part, such as `{os.environ["BILLING_URL"]}`, or one that names no such service, skips this step. When none of those routes matches the call, the step is dropped for that call and steps 3 and 4 apply as if the host were unknown.
+3. The calling binary, or else its project, declares `http` links: only routes served by binaries that the linked services run.
+4. Otherwise, every route in the workspace.
 
 A call made inside a helper is matched once for each copy 2b carried to a caller, and the edge starts at the caller, at its call to the helper. When exactly one route path is left, the call gives a `Requests` edge. Its data holds the method and the path as written in the call, and it has `resolved_by: route_match`. When more than one is left, or none, the call is stored as an unmatched HTTP call with its candidates, and `node` shows it. Nothing is guessed.
 
@@ -395,7 +397,7 @@ A receiver is a producer or consumer when its type, declared or inferred by 2a a
 
 **The name** is the text of the topic, queue or stream argument, as 2b works it out: a literal, a constant from another file, a settings default, or a parameter filled at each call site of a helper. For RabbitMQ, a publish to the default exchange `""` names the queue in `routing_key`. A publish to a named exchange names that exchange as a topic.
 
-**The broker** is the host in the client's connection argument (`bootstrap_servers="kafka:9092"`, `pika.ConnectionParameters("rabbitmq")`, `redis.Redis(host="redis")`). When that host is the name of an external service in a stack the caller's project uses, the match is limited to that service's topics and queues.
+**The broker** is the host in the client's connection argument (`bootstrap_servers="kafka:9092"`, `pika.ConnectionParameters("rabbitmq")`, `redis.Redis(host="redis")`). When that host names exactly one external service that shares a network with the caller's project, the match is limited to that service's topics and queues. A caller that runs on the host, with no service, uses the old rule: an external service of that name in a stack its project uses (ADR 0025).
 
 **Who sends and who receives:**
 - `Sends` starts at the node the send call is in. A send made inside a helper is copied to each caller by 2b, as for HTTP calls.
@@ -925,7 +927,7 @@ Each phase ends in something tested on its own. The phases follow step 5 and use
 | P5 | FastAPI profile: every row of its table, and the three framework edges, with `dependencies=` and `tags=` on apps, routers and mounts | P3 | One test per row. A factory app. A prefix from a constant in another file. A prefix from `settings` gives its default. `include_router(..., dependencies=...)` gives an `Injects` edge with the mount's site |
 | P6 | Route paths (2c): full paths, binaries, providers, tags, `uses_defaults`, search | P0, P3b, P5 | `GET /v1/invoices/{invoice_id}`, complete, served by billing's `api`. A router mounted twice gives two paths. A router in a library is served by the binary that mounts it. A prefix from `os.environ` gives `{?}` and `complete: false`. A prefix from a settings default sets `uses_defaults`. A provider given at one mount is on that mount's paths only. `search "/v1/invoices"` finds the route |
 | P6b | Reach (2e): the three kinds of root, the edges followed, reach records, `reached by`, `files --unreached` | P3b, P4, P5 | `routes/invoices.py` reached by `api` only. A test file is a root. A module named in a compose command is a root. An override is reached through its base. A `type_only` import is not followed. A file behind an unresolved call is listed as unreached |
-| P8 | HTTP calls (2d): the clients, method and path, helpers and client classes through 2b, matching, narrowing, `Requests` edges, unmatched calls, `HttpCallWithoutLink` | P6 | One test per client, including `websockets` and `urllib`. A template matches a `{param}`. A query string is ignored. A helper called from two places gives two edges, each from its caller. A `BillingClient("http://billing/v1")` method call matches `/v1/...`. A declared link narrows two candidates to one. Two candidates with no link give an unmatched call. A URL from `os.environ` is listed as unmatched with path `{?}`. A cross-project match with no link warns |
+| P8 | HTTP calls (2d): the clients, method and path, helpers and client classes through 2b, matching, narrowing, `Requests` edges, unmatched calls, `HttpCallWithoutLink` | P6 | One test per client, including `websockets` and `urllib`. A template matches a `{param}`. A query string is ignored. A helper called from two places gives two edges, each from its caller. A `BillingClient("http://billing/v1")` method call matches `/v1/...`. A declared link narrows two candidates to one. Two candidates with no link give an unmatched call. A URL from `os.environ` is listed as unmatched with path `{?}`. A cross-project match with no link warns. A literal host such as `http://api:8000/...` on a shared network keeps the routes of that service, and `api.stripe.com` skips the host step |
 | P9 | Tests: test functions, fixtures and their `Injects` edges, `usefixtures`, `autouse`, `impact --tests` | P6b, P8 | A fixture in a parent `conftest.py` is found, and a nearer one wins. An `autouse` fixture reaches every test below it. `impact --tests` lists pytest node ids, and a test class method as `file::Class::test` |
 | P10 | API contracts in `impact`: request, response and nested use, route paths, consumers from `Requests` edges and declared links | P8, P9 | `Invoice` in a response, and nested in `InvoiceList`. A declared link is shown as "call site unknown". Nesting stops at 5 levels |
 | P11 | Messages (2f): the six libraries, names through 2b, brokers, matching, `Sends` and `Receives`, unmatched messages, payloads, `MessageWithoutLink`, event contracts | P3b, P5 | One test per library, on each side. A RabbitMQ publish to `""` names a queue. A topic named by a constant in another file. A send inside a helper, from two callers. A callback registered with `basic_consume` receives. A name with no declared topic warns. Sender and handler using different classes are flagged |

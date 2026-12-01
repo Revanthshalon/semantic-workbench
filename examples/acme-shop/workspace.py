@@ -162,18 +162,19 @@ N_BDEFAULT = add_node("network", "billing-api_default", "billing-api_default", "
 contains(W, N_BACKBONE, "compose")
 contains(W, N_BDEFAULT, "declared")
 
-# External services and services
+# External services and services. No compose file here sets container_name or a network alias (N11).
+HOST_DATA = {"hosts": [], "aliases": {}}
 X = {}
 for name in ("kafka", "postgres"):
     X[name] = add_node("external_service", name, name, "stack", "acme-infra",
-                       parsed(INFRA_F, entry_span(INFRA_F, "services", name)), None)
+                       parsed(INFRA_F, entry_span(INFRA_F, "services", name)), dict(HOST_DATA))
     contains(S["acme-infra"], X[name], "compose")
 V = {}
 for stack, rel, names in (("billing-api", BILLING_F, ("api", "worker")),
                           ("ledger", LEDGER_F, ("api", "consumer"))):
     for name in names:
         V[(stack, name)] = add_node("service", name, name, "stack", stack,
-                                    parsed(rel, entry_span(rel, "services", name)), None)
+                                    parsed(rel, entry_span(rel, "services", name)), dict(HOST_DATA))
         contains(S[stack], V[(stack, name)], "compose")
 
 # Topic (declared by the links)

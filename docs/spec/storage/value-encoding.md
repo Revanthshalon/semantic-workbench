@@ -26,7 +26,8 @@ This feature says how each domain value is written into a SQLite column, and rea
 | `Shape`, on a binding or a return | Two columns: `shape`, the variant's name (`call`, `name`, `text`, `template`, `item`, `collection`, `spread`, `literal`, `other`), and `shape_value` as in the next table |
 | A call site's `arguments` | Text: a JSON array, one object per argument, in order: `{"position": 0, "shape": "name", "value": "repo"}` or `{"keyword": "db", "shape": ..., "value": ...}`. `shape` and `value` are the `shape` and `shape_value` of the argument's shape. Read only whole |
 | A flag (`bool`) | Integer, `0` or `1` |
-| A list of text (`Vec<String>`): decorators, type parameters, tags, a command's path and options, an `Invokes` edge's words | Text, a JSON array of strings, `[]` when empty |
+| A list of text (`Vec<String>`): decorators, type parameters, tags, a service's `hosts`, a command's path and options, an `Invokes` edge's words | Text, a JSON array of strings, `[]` when empty |
+| A map of text to lists of text (`BTreeMap<String, Vec<String>>`): a service's `aliases` | Text, a JSON object of arrays of strings, keys sorted, `{}` when empty |
 | A list of node ids (`Candidates`) | Text, a JSON array of 16-character ids, `[]` when empty |
 | A time (`indexed_at`) | Text, UTC, ISO 8601, with fractional seconds when the time has them, such as `2026-11-16T09:12:00Z` or `2026-11-16T10:00:00.5Z`. The store keeps the text; a caller that compares it with an `mtime` in nanoseconds, as `check_file` does, converts it itself ([incremental-indexing](../code-indexing/incremental-indexing.md), [freshness](../queries/freshness.md)) |
 | `FileRecord::mtime` | Integer, nanoseconds since 1970 UTC |
@@ -55,7 +56,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 | ST7 | A scope is two columns, an origin five, a site three, as in the table above. The columns of an origin, and of a site, are all `NULL` or all filled | Indexer |
 | ST8 | A template is stored as text with a hole written `{=name}` and an unknown part written `{?}`, and reads back to the same parts. A prefix is never stored as empty text: no prefix is `NULL` | Indexer |
 | ST9 | A shape is stored as its variant's name and the `shape_value` of the table above. `shape_value` is `NULL` exactly for `other`. A call site's arguments are one JSON array in argument order | Indexer |
-| ST10 | A flag is `0` or `1`. A list is a JSON array, `[]` when empty, never `NULL`. A time is UTC ISO 8601 text that keeps its fractional seconds | Indexer |
+| ST10 | A flag is `0` or `1`. A list is a JSON array, `[]` when empty, never `NULL`. A map of lists is a JSON object, `{}` when empty, never `NULL`. A time is UTC ISO 8601 text that keeps its fractional seconds | Indexer |
 
 ## Behaviour
 

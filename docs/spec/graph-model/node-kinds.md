@@ -40,13 +40,14 @@ How the node id hashes this name is defined in [node-identity](./node-identity.m
 
 ### The data of each kind
 
-The data is part of the kind, as an edge's is, so a kind can never carry another kind's fields. Each `NodeKind` variant holds its data, such as `NodeKind::Function(Callable)`, and a kind without data is a variant with nothing in it, such as `NodeKind::Service`.
+The data is part of the kind, as an edge's is, so a kind can never carry another kind's fields. Each `NodeKind` variant holds its data, such as `NodeKind::Function(Callable)`, and a kind without data is a variant with nothing in it, such as `NodeKind::Network`.
 
 | Kinds | Data |
 |---|---|
 | `Project` | `ProjectData { language }`: the project's main language, from the configuration |
 | `Binary` | `BinaryData { framework, framework_source }` |
-| `Workspace`, `Stack`, `Service`, `ExternalService`, `Network`, `Topic`, `Queue` | none |
+| `Service`, `ExternalService` | `ServiceData { hosts, aliases }`: the `container_name`, and the aliases per network (N11) |
+| `Workspace`, `Stack`, `Network`, `Topic`, `Queue` | none |
 | `Function`, `Method`, `Property` | `Callable { doc, signature, visibility, is_async, is_static, is_abstract, is_exported, decorators, type_parameters, return_type, role }` |
 | `Class`, `Struct`, `Interface`, `Trait`, `Protocol`, `Enum`, `Union`, `TypeAlias`, `Component` | `TypeDecl { doc, signature, visibility, is_abstract, is_exported, decorators, type_parameters, role }` |
 | `Field`, `Variable`, `Constant` | `Member { visibility, is_static, is_exported, declared_type, default, role }` |
@@ -74,7 +75,7 @@ pub enum NodeKind {
     EnumMember, Import, Export,
     // workspace
     Workspace, Project(ProjectData), Binary(BinaryData), Stack,
-    Service, ExternalService, Network, Topic, Queue,
+    Service(ServiceData), ExternalService(ServiceData), Network, Topic, Queue,
 }
 impl NodeKind {
     pub fn name(&self) -> NodeKindName;   // one exhaustive match

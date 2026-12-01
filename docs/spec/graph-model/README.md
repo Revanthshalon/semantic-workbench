@@ -24,7 +24,7 @@ When this module is done, every Build rule refuses a broken value when it is bui
 | [content-hash](./content-hash.md) | `ContentHash` | none | errors-and-rule-ids |
 | [node-kinds](./node-kinds.md) | `NodeKind`, `NodeKindName`, the 33 frozen storage names, the code and workspace split | N8 | node-data |
 | [scope-and-origin](./scope-and-origin.md) | `Scope`, `Origin`, `ParsedFrom`, the scope table | N3, N4 | names-and-paths, positions-and-templates, shared-enums, node-kinds |
-| [node-data](./node-data.md) | The data each node kind holds, frameworks and roles, the language and role tables, qualified names | N9, N10 | names-and-paths, positions-and-templates, shared-enums |
+| [node-data](./node-data.md) | The data each node kind holds, frameworks and roles, the language and role tables, qualified names | N9, N10, N11 | names-and-paths, positions-and-templates, shared-enums |
 | [building-nodes](./building-nodes.md) | `Node`, its input structs, `Node::parsed`, `declared`, `binary`, `workspace` and the getters | none | node-identity, node-kinds, scope-and-origin, node-data |
 | [edge-kinds](./edge-kinds.md) | `EdgeKind`, `EdgeKindName`, edge data, `DependencyScope`, `Protocol`, the workspace and framework edge tables | E1, E2, E11 | errors-and-rule-ids, positions-and-templates, shared-enums, node-kinds |
 | [provenance-and-resolution](./provenance-and-resolution.md) | `Provenance`, `Resolution`, the provenance table, storage names | E3, E4, E13 | errors-and-rule-ids, edge-kinds |
@@ -87,7 +87,7 @@ Other types:
 Enums:
 
 - **A variant holds its data.** When a value is one of several things, and each thing has its own fields, it is one enum whose variants hold those fields. It is never a tag beside an optional struct. `NodeKind`, `EdgeKind`, `Framework`, `Provenance`, `Scope`, `Origin`, `Shape`, `Root` and `ParseStatus` all follow this.
-- **Kinds that share data share a type.** `NodeKind::Function(Callable)` and `NodeKind::Method(Callable)`. A kind without data is a unit variant: `NodeKind::Service`, `EdgeKind::Calls`.
+- **Kinds that share data share a type.** `NodeKind::Function(Callable)` and `NodeKind::Method(Callable)`. A kind without data is a unit variant: `NodeKind::Network`, `EdgeKind::Calls`.
 - **A fieldless twin names a kind.** Code that needs a kind without its data, to filter, to hash into an id, to store or to look up a rule table, uses a fieldless enum beside the data enum: `NodeKindName`, `EdgeKindName`, `FrameworkName`. `fn name(&self)` maps one to the other in one `match`. The id hashes the name, never the data ([N2](./node-identity.md#rules)).
 - **Absence is `Option`.** No enum has a `None` variant: it would shadow `Option::None`, and give two ways to say "nothing". A choice that is a real answer gets a name of its own, as `Framework::NoFramework` does for a binary decided to have no framework.
 - **Matches are exhaustive.** No `match` in `src/domain` on these enums has a `_` arm, and none of them is `#[non_exhaustive]`. The crate is one binary, so a new kind should break every match that has to decide about it.
@@ -225,7 +225,7 @@ python3 examples/acme-shop/lib/ids.py        # prints "blake3 ok; cf04ba99fe9011
 | `src/domain/common.rs` | `HttpMethod`, `Language`, `DependencyManager` |
 | `src/domain/node/mod.rs` | `Node`, `ParsedNode`, `DeclaredNode`, `BinaryNode`, `ParsedFrom`, `Scope`, `Origin` |
 | `src/domain/node/kind.rs` | `NodeKind`, `NodeKindName` |
-| `src/domain/node/data.rs` | `ProjectData`, `BinaryData`, `Callable`, `TypeDecl`, `Member`, `RouteData`, `CommandData`, `Doc`, `Visibility`, `ParamSource` |
+| `src/domain/node/data.rs` | `ProjectData`, `BinaryData`, `ServiceData`, `Callable`, `TypeDecl`, `Member`, `RouteData`, `CommandData`, `Doc`, `Visibility`, `ParamSource` |
 | `src/domain/node/framework.rs` | `Framework`, `FrameworkName`, `FrameworkSource`, `FrameworkRole` |
 | `src/domain/edge/mod.rs` | `Edge`, `EdgeInput`, `EdgeKey` |
 | `src/domain/edge/kind.rs` | `EdgeKind`, `EdgeKindName`, `DependencyScope`, `Protocol` |

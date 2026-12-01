@@ -58,7 +58,7 @@ Reading is two passes. [raw-configuration](./raw-configuration.md) turns YAML in
 |---|---|---|
 | CF14 | Every key under `services` is a service in that stack's files | `workspace-indexing` |
 | CF15 | Every key under `networks` is a network in that stack's files | `workspace-indexing` |
-| CF16 | A service mapped to a project in a shared stack has that project in the stack's `projects` list | `workspace-indexing` |
+| CF16 | When a shared stack gives `projects`, a service mapped to a project in it has that project in the list | `workspace-indexing` |
 | CF17 | No `exclude` pattern matches a binary's `entry` | `workspace-indexing` |
 | CF18 | A link's `service` exists, in the named `stack` when one is given; a name in more than one stack needs `stack` | `workspace-indexing` |
 | CF19 | Every binary's `entry` file exists | `workspace-indexing` |
@@ -186,7 +186,7 @@ Every test is a unit test beside the code, except the binary tests named in a fe
 | Using `lsp`, `semantic`, `projects[].environment` and Memgraph | Later | Reserved: checked for shape only ([reserved-sections](./reserved-sections.md)) |
 | Finding a project's default compose files, and the compose name, network and service resolution | `workspace-indexing` | They read the compose files |
 | Deciding a binary's framework when the configuration does not name it | `workspace-indexing`, `code-indexing` | ADR 0015; reads the compose command, the Dockerfile and the entry file |
-| Every warning about the configuration, such as `StackNamedAfterFolder` and `NetworkNameUnknown` | `workspace-indexing` | Raised while the files are read |
+| Every warning about the configuration, such as `StackNamedAfterFolder`, `SharedStackUnused` and `NetworkNameUnknown` | `workspace-indexing` | Raised while the files are read |
 | The `init`, `check` and `skills link` commands, their flags and their text | `command-line` | This module gives the functions and the reports |
 | The text of the skills, and linking them for AI platforms (`K1` to `K3`) | `skills` | `init` writes the files; `skills` owns their content and the links |
 | The `.gitignore` line `graph.db*` (`X6`) | `ground-rules` | [graph-file-ignored](../ground-rules/graph-file-ignored.md) |

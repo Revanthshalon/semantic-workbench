@@ -94,13 +94,14 @@ A code node holds no language. Its language is its file's, held by the [file rec
 
 ### Node data
 
-The data is part of the kind, as an edge's is, so a kind can never carry another kind's fields. Each `NodeKind` variant holds its data, such as `NodeKind::Function(Callable)`, and a kind without data is a variant with nothing in it, such as `NodeKind::Service`.
+The data is part of the kind, as an edge's is, so a kind can never carry another kind's fields. Each `NodeKind` variant holds its data, such as `NodeKind::Function(Callable)`, and a kind without data is a variant with nothing in it, such as `NodeKind::Network`.
 
 | Kinds | Data |
 |---|---|
 | `Project` | `ProjectData { language }`: the project's main language, from the configuration |
 | `Binary` | `BinaryData { framework, framework_source }` |
-| `Workspace`, `Stack`, `Service`, `ExternalService`, `Network`, `Topic`, `Queue` | none |
+| `Service`, `ExternalService` | `ServiceData { hosts, aliases }`: the `container_name`, and the aliases per network (N11) |
+| `Workspace`, `Stack`, `Network`, `Topic`, `Queue` | none |
 | `Function`, `Method`, `Property` | `Callable { doc, signature, visibility, is_async, is_static, is_abstract, is_exported, decorators, type_parameters, return_type, role }` |
 | `Class`, `Struct`, `Interface`, `Trait`, `Protocol`, `Enum`, `Union`, `TypeAlias`, `Component` | `TypeDecl { doc, signature, visibility, is_abstract, is_exported, decorators, type_parameters, role }` |
 | `Field`, `Variable`, `Constant` | `Member { visibility, is_static, is_exported, declared_type, default, role }` |
@@ -196,6 +197,7 @@ An id of 64 bits is short enough for an AI to read and repeat. Two nodes sharing
 | N8 | The data suits the kind, as in the [node data](#node-data) table | Type |
 | N9 | A code node's data suits the language of the file it is parsed from, and a binary's framework suits its project's language, as in the language table. The language is given when the node is built and is not stored on it | Build |
 | N10 | A role suits the kind, as in the role table. `app` is given only when `framework` is `Fastapi` | Build for the role, Type for `app` |
+| N11 | A `Service` or `ExternalService` holds `hosts`, the names it has on every network (the `container_name` only, so none or one), and `aliases`, its names on one network each, keyed by the `Network` node's qualified name. No text is empty. Every list is sorted and without duplicates, and a key with an empty list is dropped. The compose key is not in `hosts`. Neither field is part of the node's id | Build |
 
 ## Edge
 
@@ -574,6 +576,7 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 | `MessageWithoutLink` | A producer or consumer names a topic or queue that is not declared, or one the caller's project declares no link for | The node that sends or receives |
 | `CommandNotFound` | A compose service's command words name no `Command` of the binary it runs | The service |
 | `StackNamedAfterFolder` | A stack's Compose name comes from its first file's folder, because neither its compose files nor the configuration give a `name`, and a link names that stack with `stack` | The stack |
+| `SharedStackUnused` | A shared stack, from the top-level `compose` list, is used by no project: it lists no `projects`, no project is mapped in its `services`, and no service builds from a project folder | The stack |
 
 | Id | Rule | Enforced |
 |---|---|---|
@@ -599,7 +602,7 @@ Every value with a rule of its own is a newtype: a struct with one private field
 ### Enums
 
 - **A variant holds its data.** When a value is one of several things, and each thing has its own fields, it is one enum whose variants hold those fields. It is never a tag beside an optional struct. `NodeKind`, `EdgeKind`, `Framework`, `Provenance`, `Scope`, `Origin`, `Shape`, `Root` and `ParseStatus` all follow this.
-- **Kinds that share data share a type.** `NodeKind::Function(Callable)` and `NodeKind::Method(Callable)`. A kind without data is a unit variant: `NodeKind::Service`, `EdgeKind::Calls`.
+- **Kinds that share data share a type.** `NodeKind::Function(Callable)` and `NodeKind::Method(Callable)`. A kind without data is a unit variant: `NodeKind::Network`, `EdgeKind::Calls`.
 - **A fieldless twin names a kind.** Code that needs a kind without its data, to filter, to hash into an id, to store or to look up a rule table, uses a fieldless enum beside the data enum: `NodeKindName`, `EdgeKindName`, `FrameworkName`. `fn name(&self)` maps one to the other in one `match`. The id hashes the name, never the data (N2).
 - **Absence is `Option`.** No enum has a `None` variant: it would shadow `Option::None`, and give two ways to say "nothing". A choice that is a real answer gets a name of its own, as `Framework::NoFramework` does for a binary decided to have no framework.
 - **Matches are exhaustive.** No `match` in `src/domain` on these enums has a `_` arm, and none of them is `#[non_exhaustive]`. The crate is one binary, so a new kind should break every match that has to decide about it.

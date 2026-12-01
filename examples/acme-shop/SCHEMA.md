@@ -44,7 +44,8 @@ Every agent builds against this file. Root: this folder (`acme-graph/`).
 - `command`: `{"program": "ledger-consumer", "path": ["run"], "help": null, "options": []}`
 - `project`: `{"language": "python"}`
 - `binary`: `{"framework": {"type": "fastapi", "app": "billing.api.app"} | {"type": "none"} | {"type": "angular"}, "framework_source": "dockerfile"}`
-- `import`, `enum_member`, and the workspace kinds other than `project` and `binary`: `null`
+- `service`, `external_service`: `{"hosts": [string], "aliases": {string: [string]}}`. `hosts` is the compose `container_name` (0 or 1 entry); `aliases` maps a network node's qualified name to the aliases declared on that network, each list sorted, deduplicated, non-empty (N11)
+- `import`, `enum_member`, and the workspace kinds other than `project`, `binary`, `service` and `external_service`: `null`
 - `role`: `null`, `{"type": "app"}`, `{"type": "router", "prefix": <Template> | null, "tags": []}`, `{"type": "fixture"}`, `{"type": "model"}`, ...
 - `visibility`: `"public"` or `"private"`. `signature`: the `def`/`class` line up to the colon, joined to one line.
 

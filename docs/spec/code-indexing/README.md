@@ -2,7 +2,7 @@
 
 Status: draft
 Module id: `code-indexing`
-Capabilities: `I1` to `I6`, `I10`, `I14` to `I18`, `I20` to `I23`, the Python part of `I16`, what `C15` does, and the matching of `W11`, `W14` and `W15`
+Capabilities: `I1` to `I6`, `I10`, `I14` to `I18`, `I20` to `I23`, the Python part of `I16`, what `C15` does, and the matching of `W11`, `W14`, `W15` and `W17`
 Depends on: `ground-rules`, `graph-model`, `configuration`, `storage`, `workspace-indexing`
 Consolidates: [python-parsing.md](../../python-parsing.md), [capability map §I](../../capability-map.md#i-code-indexing), the matching parts of `W11`, `W14` and `W15`, the stage 2 parts of [storage-model.md](../../storage-model.md) ("Has a file changed?", "Writing the results of stage 2"), [`examples/acme-shop/stage1.py`](../../../examples/acme-shop/stage1.py), [`stage2.py`](../../../examples/acme-shop/stage2.py) and [`site/graph.json`](../../../examples/acme-shop/site/graph.json), ADRs [0013](../../adrs/0013-read-every-file-then-analyse-from-each-root.md), [0014](../../adrs/0014-types-are-carried-only-when-every-caller-agrees.md), [0016](../../adrs/0016-framework-relationships-are-edges-of-their-own.md), [0017](../../adrs/0017-every-resolved-edge-records-its-rule.md), [0018](../../adrs/0018-http-calls-are-matched-to-routes-links-stay-declared.md), [0019](../../adrs/0019-messages-are-matched-to-declared-topics.md), [0020](../../adrs/0020-commands-are-nodes-and-services-invoke-them.md), and the Python probe of ADR [0015](../../adrs/0015-a-binarys-framework-is-decided-before-parsing.md)
 
@@ -33,7 +33,7 @@ This module reads the Python source of every project into the graph and then ana
 | [fastapi-routes](./fastapi-routes.md) | When the profile runs, apps, routers, routes, `Mounts`, `Handles`, response models | FA1 to FA9 | python-references |
 | [fastapi-providers](./fastapi-providers.md) | `Injects` from `Depends`, `Security` and `dependencies=`, parameter sources, roles | FA10 to FA18 | fastapi-routes |
 | [route-paths](./route-paths.md) | 2c: full paths, the binaries that serve them, providers, tags, `uses_defaults` | RP1 to RP9 | fastapi-providers, flow-text, framework-probe |
-| [http-call-matching](./http-call-matching.md) | 2d: client calls, their method and path, matching, narrowing, `Requests`, unmatched calls, `HttpCallWithoutLink` | HT1 to HT13 | route-paths |
+| [http-call-matching](./http-call-matching.md) | 2d: client calls, their method and path, matching, narrowing, `Requests`, unmatched calls, `HttpCallWithoutLink` | HT1 to HT16 | route-paths |
 | [reach](./reach.md) | 2e: roots, the edges followed, reach records, unreached files | RC1 to RC9 | http-call-matching, stub-files |
 | [plain-binaries](./plain-binaries.md) | How a binary with no framework starts: module-level code, the main guard, `asyncio.run`, `-m`, callbacks | PB1 to PB4 | python-references, reach |
 | [pytest-fixtures](./pytest-fixtures.md) | Test files and functions, fixtures by name, `usefixtures`, `autouse` | PT1 to PT8 | name-lookup |

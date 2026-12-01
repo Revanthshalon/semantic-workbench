@@ -7,7 +7,7 @@ Depends on: [value-encoding](./value-encoding.md)
 
 ## Objective
 
-This feature holds the SQL of format `1`: every table, column, check, index and trigger of the store. Both layers share one `nodes` table and one `edges` table, so a walk that crosses layers is one lookup per step, and the data of each edge kind has typed columns that the table checks (ADR 0006). The schema is the second guard after the domain types, for the rules that are cheap to state in SQL. When this feature is done, `schema.sql` holds exactly the SQL below, creates without error in an empty file, and refuses one row for each rule in [What the schema enforces](#what-the-schema-enforces).
+This feature holds the SQL of format `2`: every table, column, check, index and trigger of the store. Both layers share one `nodes` table and one `edges` table, so a walk that crosses layers is one lookup per step, and the data of each edge kind has typed columns that the table checks (ADR 0006). The schema is the second guard after the domain types, for the rules that are cheap to state in SQL. When this feature is done, `schema.sql` holds exactly the SQL below, creates without error in an empty file, and refuses one row for each rule in [What the schema enforces](#what-the-schema-enforces).
 
 ## Interface
 
@@ -60,6 +60,9 @@ CREATE TABLE nodes (
   route_path      TEXT,
   route_status    INTEGER,
   route_tags      TEXT NOT NULL DEFAULT '[]',
+  -- ServiceData
+  hosts           TEXT NOT NULL DEFAULT '[]',
+  aliases         TEXT NOT NULL DEFAULT '{}',
   -- CommandData
   command_program TEXT,
   command_path    TEXT,
@@ -83,7 +86,9 @@ CREATE TABLE nodes (
      AND (kind = 'command') = (command_options IS NOT NULL)),
   CHECK (command_help IS NULL OR kind = 'command'),
   CHECK ((kind = 'route') = (route_method IS NOT NULL)),
-  CHECK (kind = 'route' OR (route_path IS NULL AND route_status IS NULL AND route_tags = '[]'))
+  CHECK (kind = 'route' OR (route_path IS NULL AND route_status IS NULL AND route_tags = '[]')),
+  CHECK (hosts = '[]' OR kind IN ('service', 'external_service')),
+  CHECK (aliases = '{}' OR kind IN ('service', 'external_service'))
 );
 
 CREATE INDEX nodes_kind           ON nodes (kind);
@@ -315,7 +320,7 @@ CREATE TABLE warnings (
   code    TEXT NOT NULL CHECK (code IN
             ('network_name_unknown', 'link_without_shared_network', 'dependency_path_not_a_project',
              'framework_mismatch', 'framework_app_not_found', 'entry_command_mismatch',
-             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder')),
+             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder', 'shared_stack_unused')),
   subject TEXT REFERENCES nodes (id) ON DELETE CASCADE,
   message TEXT NOT NULL CHECK (message <> '')
 );
@@ -430,7 +435,7 @@ Every other rule of the domain needs more than one row to decide, and `Graph::va
 
 | Id | Rule | Enforced |
 |---|---|---|
-| ST11 | The schema of format `1` is exactly the SQL above. Any change to it is a new format version ([ST20](./format-version.md#rules)) | Review |
+| ST11 | The schema of format `2` is exactly the SQL above. Any change to it is a new format version ([ST20](./format-version.md#rules)) | Review |
 | ST12 | Deleting a node never deletes the edges that end at it. A commit is refused while an edge ends at a node that does not exist, because the foreign key on `edges.target` is checked at commit | Indexer |
 | ST13 | Deleting a node deletes the edges that start at it, the references, call sites, bindings and returns it holds, and every stage 2 record and warning that names it | Indexer |
 | ST14 | `nodes_fts` holds no copy of the text. Its three triggers keep it in step with every insert, delete and update of `nodes` | Indexer |
@@ -473,6 +478,8 @@ All Unit, on SQLite only, in the adapter's tests. Each schema test creates the s
 | `schema_refuses_failed_file_without_error` | Unit | `status` `failed` with `error` `NULL` is refused, and `parsed` with an `error` too |
 | `schema_refuses_reference_from_a_missing_node` | Unit | (R1) |
 | `schema_refuses_duplicate_reference_id` | Unit | (R3) |
+| `schema_refuses_hosts_on_the_wrong_kind` | Unit | A `nodes` row of kind `function` with `hosts` `["billing"]` is refused; a `service` row with `hosts` `["billing"]` is accepted (ST11) |
+| `schema_refuses_aliases_on_the_wrong_kind` | Unit | A `nodes` row of kind `function` with `aliases` `{"net": ["billing"]}` is refused; a `service` row with that `aliases` is accepted (ST11) |
 | `schema_refuses_reference_data_on_the_wrong_kind` | Unit | A `calls` reference with `import_specifier` is refused; an `imports` reference with no `import_type_only` is refused (ST15) |
 | `schema_refuses_second_checkout_of_a_project` | Unit | (P1) |
 | `schema_refuses_branch_without_commit` | Unit | (P3) |

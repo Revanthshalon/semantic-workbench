@@ -19,7 +19,7 @@ When this module is done, the Acme Shop graph written through the port reads bac
 | [store-port](./store-port.md) | `GraphStore`, `IndexWriter`, `Direction`, `NodeFilter`, `FileFilter`, `FileRef`, `ParsedFile`, `WorkspaceLayer`, `Analysis`, `Counts`, `StoreMeta`, `StoreError`; walks above the port | ST1, ST2, ST3 | none |
 | [memory-store](./memory-store.md) | `MemoryStore`, the store tests and the `seed` helper they share | ST4 | store-port |
 | [value-encoding](./value-encoding.md) | How each value is written into a column: ids, hashes, names, scope, origin, site, templates, shapes, arguments, flags, lists, times | ST5, ST6, ST7, ST8, ST9, ST10 | none |
-| [sqlite-schema](./sqlite-schema.md) | The full SQL of format `1`: tables, checks, indexes, the full-text index and its triggers; what the schema enforces | ST11, ST12, ST13, ST14, ST15 | value-encoding |
+| [sqlite-schema](./sqlite-schema.md) | The full SQL of format `2`: tables, checks, indexes, the full-text index and its triggers; what the schema enforces | ST11, ST12, ST13, ST14, ST15 | value-encoding |
 | [opening-the-store](./opening-the-store.md) | `SqliteStore`, opening for reading or for writing, the connection settings, a missing file | ST16, ST17, ST18 | sqlite-schema, store-port |
 | [format-version](./format-version.md) | `meta`, format version `1`, `WrongFormat`, no migrations | ST19, ST20, ST21 | opening-the-store |
 | [row-mapping](./row-mapping.md) | Rows to domain values and back, for every table; the Acme Shop round trip | ST22, ST23, ST24 | value-encoding, sqlite-schema, store-port |
@@ -106,7 +106,7 @@ cargo test --locked adapters::driven::store:: # the SQLite store, and the store 
 | `src/ports/outbound/memory_store.rs` | `MemoryStore` |
 | `src/ports/outbound/store_tests.rs` | The store tests and `seed`, `#[cfg(test)]` only |
 | `src/adapters/driven/store/sqlite/mod.rs` | `SqliteStore`, opening, the format check |
-| `src/adapters/driven/store/sqlite/schema.sql` | The SQL of format `1`, exactly as in [sqlite-schema](./sqlite-schema.md) |
+| `src/adapters/driven/store/sqlite/schema.sql` | The SQL of format `2`, exactly as in [sqlite-schema](./sqlite-schema.md) |
 | `src/adapters/driven/store/sqlite/encode.rs` | The value encoding |
 | `src/adapters/driven/store/sqlite/rows.rs` | Rows to domain values and back |
 | `src/adapters/driven/store/sqlite/read.rs` | The read operations |

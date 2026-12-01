@@ -512,7 +512,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {
@@ -535,7 +538,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {
@@ -558,7 +564,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {
@@ -581,7 +590,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {
@@ -604,7 +616,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {
@@ -627,7 +642,10 @@
     }
    },
    "ordinal": 0,
-   "data": null,
+   "data": {
+    "hosts": [],
+    "aliases": {}
+   },
    "layer": "workspace"
   },
   {

@@ -2,7 +2,7 @@
 
 Status: draft
 Module id: `workspace-indexing`
-Capabilities: `W1` to `W9`, `W13`, `W16`, the scripts and command words of `W15`, `G10` (reading checkouts), `C14` and the decision part of `I16`
+Capabilities: `W1` to `W9`, `W13`, `W16`, `W17`, the scripts and command words of `W15`, `G10` (reading checkouts), `C14` and the decision part of `I16`
 Depends on: `configuration`, `storage`
 Consolidates: [example-workspace.md](../../example-workspace.md), [capability map §W](../../capability-map.md#w-workspace-indexing), [configuration-guide.md](../../configuration-guide.md) rules 14 to 19 and the fields the indexer reads, [python-parsing.md](../../python-parsing.md) sections "The command a service runs" and "How a binary's framework is decided", [graph-model.md](../../graph-model.md) decisions 4, 5 and 9, ADRs [0004](../../adrs/0004-runtime-links-are-declared-by-hand.md), [0015](../../adrs/0015-a-binarys-framework-is-decided-before-parsing.md), [0020](../../adrs/0020-commands-are-nodes-and-services-invoke-them.md) (scripts), [0021](../../adrs/0021-dockerfiles-are-read-for-the-command-a-service-runs.md), and [`examples/acme-shop/workspace.py`](../../../examples/acme-shop/workspace.py), the reference output
 
@@ -16,18 +16,18 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 |---|---|---|---|
 | [pyproject-manifest](./pyproject-manifest.md) | Reading `pyproject.toml` for uv and poetry: local paths and their scope, scripts, import names, `ManifestError` | WM1 to WM7 | none |
 | [local-dependencies](./local-dependencies.md) | Discovered and declared local dependencies merged into `DependsOn` edges; `DependencyPathNotAProject` | WD1 to WD5 | pyproject-manifest |
-| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC12 | none |
+| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC14 | none |
 | [dockerfiles](./dockerfiles.md) | Reading a Dockerfile's stages, `FROM`, `ARG`, `ENV`, `ENTRYPOINT` and `CMD` | WF1 to WF6 | none |
 | [service-command-line](./service-command-line.md) | The command line a built service runs, by Docker's rules, its source, the program it names and its command words; `DockerfileUnreadable` | WE1 to WE10 | compose-files, dockerfiles, pyproject-manifest |
-| [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder` | WS1 to WS6 | compose-files |
-| [networks](./networks.md) | Each network's real name, its node, scope and origin, `Joins` edges; `NetworkNameUnknown`; `CF15` | WN1 to WN7, CF15 | stacks |
+| [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder`, `SharedStackUnused` | WS1 to WS8 | compose-files |
+| [networks](./networks.md) | Each network's real name, its node, scope and origin, `Joins` edges; `NetworkNameUnknown`; `CF15` | WN1 to WN9, CF15 | stacks |
 | [service-matching](./service-matching.md) | Which project and binary each service is: `Runs`, `BuiltFrom` or an external service; `CF14`, `CF16` | WV1 to WV9, CF14, CF16 | stacks, service-command-line |
 | [binary-frameworks](./binary-frameworks.md) | The framework-probe port, each binary's framework and app; `FrameworkMismatch`, `EntryCommandMismatch` | WB1 to WB8 | service-matching |
 | [projects-and-binaries](./projects-and-binaries.md) | The workspace, project and binary nodes, each entry file's node and record, `EntryPoint`; `CF17`, `CF19` | WP1 to WP7, CF17, CF19 | binary-frameworks, compose-files |
 | [links](./links.md) | Declared links as `ConnectsTo`, `Publishes` and `Subscribes`, and the topic and queue nodes; `CF18` | WK1 to WK5, CF18 | stacks, service-matching |
 | [link-network-check](./link-network-check.md) | Checking links against networks; `LinkWithoutSharedNetwork` | WK6 to WK8 | links, networks |
 | [project-checkouts](./project-checkouts.md) | The `Git` port and reading each project's branch and commit from `.git` | WG1 to WG6 | none |
-| [workspace-layer](./workspace-layer.md) | Building the whole layer from what the readers give, with no disk access; the Acme Shop layer | WY1 to WY6 | every feature above |
+| [workspace-layer](./workspace-layer.md) | Building the whole layer from what the readers give, with no disk access; the Acme Shop layer | WY1 to WY7 | every feature above |
 | [index-workspace-layer](./index-workspace-layer.md) | The `Files` port, and `IndexWorkspace::run` from configuration to store for the workspace layer | WX1 to WX8 | workspace-layer, project-checkouts |
 
 ## Shared decisions
@@ -65,7 +65,7 @@ pub enum Subject {
 }
 ```
 
-This module raises seven warning codes: `DependencyPathNotAProject`, `DockerfileUnreadable`, `StackNamedAfterFolder`, `NetworkNameUnknown`, `FrameworkMismatch`, `EntryCommandMismatch` and `LinkWithoutSharedNetwork`. The other five codes of `WarningCode` are raised by `code-indexing`.
+This module raises eight warning codes: `DependencyPathNotAProject`, `DockerfileUnreadable`, `StackNamedAfterFolder`, `SharedStackUnused`, `NetworkNameUnknown`, `FrameworkMismatch`, `EntryCommandMismatch` and `LinkWithoutSharedNetwork`. The other five codes of `WarningCode` are raised by `code-indexing`.
 
 ### The order of stacks
 

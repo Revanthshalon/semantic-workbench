@@ -113,11 +113,13 @@ When the configuration is read, CF11 compares the files and names the configurat
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| A compose file in two stacks | `ConfigProblem { rule: Cf11, field: <the second file>, .. }` | `1` |
-| Two stacks with one Compose name | `ConfigProblem { rule: Cf11, field: <the second name>, .. }` | `1` |
-| A Compose name of the wrong form | `ConfigProblem { rule: Cf12, field: "compose[i].name", "projects[i].compose.name" or "projects[i].links[j].stack", .. }` | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). `<stack>` is the field of the first stack, `compose[<k>]` for a shared stack and `projects[<k>].compose` for a project stack.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| A compose file in two stacks | `ConfigProblem { rule: Cf11, .. }`, at the second file | `compose[<i>].files[<j>]` or `projects[<i>].compose.files[<j>]`: `"<file>" is already listed in <stack>` | `1` |
+| Two stacks with one Compose name | `ConfigProblem { rule: Cf11, .. }`, at the second name | `compose[<i>].name` or `projects[<i>].compose.name`: `compose name "<name>" is already used by <stack>` | `1` |
+| A Compose name of the wrong form | `ConfigProblem { rule: Cf12, .. }` | `compose[<i>].name`, `projects[<i>].compose.name` or `projects[<i>].links[<j>].stack`: `"<name>" is not a compose name: use lowercase letters, digits, "-" and "_", starting with a letter or digit` | `1` |
 
 ## Success criteria
 
@@ -135,6 +137,8 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_projects_is_optional` | Unit | A shared stack with `files` only is read with `projects` empty, and no problem |
 | `files_keep_their_order` | Unit | The sample's shared stack has `docker-compose.yml` then `docker-compose.dev.yml` |
 | `one_dockerfile_two_services` | Unit | The sample's shared stack maps `billing` to `billing-api`/`api` and `billing-worker` to `billing-api`/`worker` |
+| `rule_cf11_message_text` | Unit | Two shared stacks listing `docker-compose.yml` print `compose[1].files[0]: "docker-compose.yml" is already listed in compose[0] (CF11)`; a shared stack at `compose[0]` and a project stack of `projects[1]` both named `ledger` print `projects[1].compose.name: compose name "ledger" is already used by compose[0] (CF11)` |
+| `rule_cf12_message_text` | Unit | `name: Billing_Dev` prints `compose[0].name: "Billing_Dev" is not a compose name: use lowercase letters, digits, "-" and "_", starting with a letter or digit (CF12)` |
 
 ## Out of scope (deferred)
 

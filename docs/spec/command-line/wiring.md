@@ -103,7 +103,7 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | CL36 | A `<node>` that matches more than one node exits `1`, and standard error lists every candidate as a location line ([CL11](./read-output.md)), and asks for a more specific name. A `<node>` that matches none exits `1` and names the text that was asked | Command |
 | CL37 | A write to a standard output that the reader has closed ends the program quietly with exit code `0`: nothing is written to standard error, and nothing panics | Command |
 | CL38 | `init --enable-shared-skills` behaves as [SK29](../skills/link-commands.md) says. `run` passes `link_skills` the `root: WorkspaceRoot` that `init` returns in its `InitReport`, and the given platforms | Command |
-| CL39 | With `--json`, `run` renders through [json-output](./json-output.md) in place of the text renderer; it never prints both | Command |
+| CL39 | With `--json`, `run` renders through [json-output](./json-output.md) in place of the text renderer; it never prints both. On a failure it prints no JSON ([CL54](./json-output.md#rules)): the message goes to standard error as without `--json`, and standard output is empty | Command |
 | CL45 | For `status` only, a `StoreError::NotIndexed` from opening the store ([ST18](../storage/opening-the-store.md)) is not an error: `run` returns the never-indexed `Answer<StatusReport>` of [QY53](../queries/status.md), with `indexed_at: None`, zero counts, empty lists, a `Freshness` with `indexed_at: None`, `changed_files: 0` and `new_files: 0`, and `truncated: None`. It renders it ([CL27](./manage-output.md), [CL31](./json-output.md)) and exits `0`. Every other query exits `1` on `NotIndexed` | Command |
 | CL46 | `manual`'s mode text is handed to [manual-subcommand](./manual-subcommand.md). An `UnknownMode` from it becomes `Outcome::Usage` with its text, exit `2`, as [X3](../ground-rules/exit-codes.md) requires | Command |
 | CL49 | `index` runs these steps, in this order, in `run_index`: (1) `store.begin_index(options.force)`; (2) `IndexWorkspace::run(&mut writer, root)`, which loads the configuration, builds and validates the workspace layer and calls `rebuild_workspace_layer` ([workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md)); (3) stage 1: `IndexCode::run(&mut writer, projects, known, import_names, entry_files, options.force, options.project.as_ref())`, where `projects` is `config.projects`, `import_names` and `entry_files` are those `IndexWorkspace::run` returned, and `known` is `store.files(..)` read before step 1 and empty when `force` is set; (4) `writer.clear_resolutions()`; (5) `writer.graph()`; (6) stage 2: `analyse(StageTwoInput { graph, services, import_names, flow_rounds })`, then for each `resolved` pair `writer.resolve`, for each `dropped` id `writer.drop_reference`, and `writer.replace_analysis` with the `Analysis` built from the output ([code-indexing/analysis-pipeline](../code-indexing/analysis-pipeline.md)); (7) `writer.commit()`. Step 2 is one call: configuration, layer and `rebuild_workspace_layer`. Nothing but steps 1 and 7 opens or commits the writer | Command |
@@ -117,11 +117,11 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 
 **The quick start.** In an empty folder, `workbench init` exits `0`. With the Acme Shop configuration in place, `workbench check`, `workbench index`, `workbench status` and `workbench impact shared-api:shared_api.models.Invoice` each exit `0`. The impact's standard output names `shared-api`, `billing-api`, `ledger-api` and `web-app`.
 
-**Finding the workspace from elsewhere.** From inside `~/acme/billing`, a project outside the workspace folder, `workbench status` with `WORKBENCH_WORKSPACE=~/acme/workspace` reports on the Acme Shop workspace (CL32). With neither the flag nor the variable, it exits `1` with `no workspace found`, naming `--workspace` and `WORKBENCH_WORKSPACE`.
+**Finding the workspace from elsewhere.** From inside `~/acme/billing`, a project outside the workspace folder, `workbench status` with `WORKBENCH_WORKSPACE=~/acme/workspace` reports on the Acme Shop workspace (CL32). With neither the flag nor the variable, it exits `1` with `no workspace found: use "--workspace", set "WORKBENCH_WORKSPACE", or run inside a folder that holds ".workbench"`.
 
-**An invalid configuration.** `workbench index` with a link to an unknown project prints `projects[0].links[0].project: no project named "ledger"` on standard error and exits `1`. `IndexWorkspace::run` returns the problems before it writes anything, `run_index` drops the writer, and the previous graph stays (CL33, CL50).
+**An invalid configuration.** `workbench index` with a link to an unknown project prints `projects[0].links[0].project: no project named "ledger" (CF6)` on standard error and exits `1`. `IndexWorkspace::run` returns the problems before it writes anything, `run_index` drops the writer, and the previous graph stays (CL33, CL50).
 
-**Never indexed.** `workbench impact shared-api:shared_api.models.Invoice` before the first index exits `1` with a message that names `workbench index`. `workbench status` there prints `Not indexed yet. Run `workbench index`.` and exits `0` ([manage-output](./manage-output.md)).
+**Never indexed.** `workbench impact shared-api:shared_api.models.Invoice` before the first index exits `1` with `no graph yet: run "workbench index"`. `workbench status` there prints `no graph yet: run "workbench index"` and exits `0` ([manage-output](./manage-output.md)).
 
 **Ambiguous node.** `workbench node billing-api:api` matches Binary `api` of project `billing-api` and Service `api` of stack `billing-api`. It exits `1`, and standard error lists both as location lines (CL36).
 
@@ -145,13 +145,14 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | The configuration breaks a rule | `ConfigError::Invalid(Vec<ConfigProblem>)`, every problem printed by `problems` | `1` |
 | `init` where a configuration exists | `InitError::AlreadyInitialised` ([configuration/init-files](../configuration/init-files.md)); nothing is written | `1` |
 | Linking skills fails | `SkillsError` ([skills/link-commands](../skills/link-commands.md)), with its message | `1` |
-| A query other than `status` before the first index | `StoreError::NotIndexed` ([storage/opening-the-store](../storage/opening-the-store.md)); the message names `workbench index` | `1` |
+| A query other than `status` before the first index | `StoreError::NotIndexed` ([storage/opening-the-store](../storage/opening-the-store.md)): `no graph yet: run "workbench index"` | `1` |
 | `status` before the first index | Not an error (CL45) | `0` |
-| The store was written by another format version, or is not a store | `StoreError::WrongFormat { found }` ([storage/format-version](../storage/format-version.md)). The message holds the usage guide's troubleshooting text, `store was written by another version`, and its remedy, `Run `workbench index --force`` | `1` |
-| A second `index` while one runs | `StoreError::IndexRunning` ([storage/index-transaction](../storage/index-transaction.md)). The message holds `an index is already running` and the troubleshooting remedy, `Wait for it to finish. Queries still answer from the graph as it was` | `1` |
+| The store was written by another format version, or is not a store | `StoreError::WrongFormat { found }` ([storage/format-version](../storage/format-version.md)). The message is `store was written by another version: run "workbench index --force"`: the `StoreError` text, a colon, and the remedy | `1` |
+| A second `index` while one runs | `StoreError::IndexRunning` ([storage/index-transaction](../storage/index-transaction.md)). The message is `an index is already running: wait for it to finish; queries still answer from the last graph`: the `StoreError` text, a colon, and the remedy | `1` |
 | `index` stops on a configuration or graph rule | `IndexError` ([workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md)), with its problems or violations; the writer is dropped (CL50) | `1` |
-| `<node>` matches several nodes | `QueryError::Ambiguous(Vec<Location>)` ([queries/node-ref](../queries/node-ref.md)), each candidate a location line | `1` |
-| `<node>` matches nothing | `QueryError::NotFound`, naming what was asked | `1` |
+| `<node>` matches several nodes | `QueryError::Ambiguous(Vec<Location>)` ([queries/node-ref](../queries/node-ref.md)): the line `<n> nodes match: use a scope or an id to pick one`, then each candidate as a location line | `1` |
+| `<node>` matches nothing | `QueryError::NotFound`: `no node matches "<asked>"` | `1` |
+| A node or file reference is not well formed | `QueryError::BadReference`: `"<text>" is not a valid reference: write <form>` | `1` |
 | Standard output closed by the reader | Not an error | `0` |
 
 ## Success criteria
@@ -171,7 +172,7 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | `init_twice_refuses_the_second_time` | Binary | Exit code `1`, and `.workbench/config.yml` is unchanged |
 | [`init_enable_shared_skills_writes_and_links`](../skills/link-commands.md) | Binary | `init --enable-shared-skills` exits `0` and makes the four links ([SK29](../skills/link-commands.md), CL38) |
 | [`skills_link_twice_changes_nothing`](../skills/link-commands.md) | Binary | `skills link` run twice: the links are kept ([skills/link-commands](../skills/link-commands.md)) |
-| `status_before_index_exits_0` | Binary | In a workspace with no `graph.db`: `status` exits `0` and prints `Not indexed yet. Run `workbench index`.`; `deps` there exits `1` (CL45) |
+| `status_before_index_exits_0` | Binary | In a workspace with no `graph.db`: `status` exits `0` and prints `no graph yet: run "workbench index"`; `deps` there exits `1` (CL45) |
 | `unknown_mode_is_a_usage_error_through_run` | Unit | `run` on `Command::Manual { mode: Some("nonsense") }` gives `Outcome::Usage` (CL46) |
 | `neighbors_without_direction_uses_the_default` | Binary | `neighbors` of Service `api` of stack `billing-api` with no `--direction` gives the same standard output as with the default named in [queries/budgets](../queries/budgets.md) (CL47) |
 | `index_runs_the_stages_in_order` | Unit | `run_index` on Acme, over a `MemoryStore` wrapped to log every call, logs: `begin_index`, `rebuild_workspace_layer`, one or more `replace_file`, `clear_resolutions`, `graph`, `resolve` calls, `replace_analysis`, `graph`, `commit`, in that order, and `commit` once (CL49) |
@@ -188,6 +189,10 @@ A query opens the store read-only and never writes it ([X1](../ground-rules/read
 | [`no_workspace_exits_1_and_names_the_flag`](../configuration/workspace-location.md) | Binary | Exit code `1`, and the message holds `--workspace` (CL32) |
 | [`queries_cannot_write`](../ground-rules/read-only-queries.md) | Binary | After running the twelve UTCP templates on the indexed fixture, the store file's content hash is unchanged ([X1](../ground-rules/read-only-queries.md), CL34) |
 | [`second_index_exits_1_while_one_runs`](../ground-rules/one-index-at-a-time.md) | Binary | A second `index` exits `1` ([X5](../ground-rules/one-index-at-a-time.md), CL35) |
+| `wrong_format_message_has_the_remedy` | Binary | With `format_version` set to `1`: standard error is exactly `store was written by another version: run "workbench index --force"` and a newline (CL35) |
+| `index_running_message_has_the_remedy` | Binary | While one `index` runs, a second exits `1` with standard error exactly `an index is already running: wait for it to finish; queries still answer from the last graph` and a newline (CL35) |
+| `unknown_node_message_is_exact` | Binary | `node shared-api:shared_api.models.Nope` exits `1`, standard error is `no node matches "shared-api:shared_api.models.Nope"` and a newline (CL36) |
+| `ambiguous_node_message_is_exact` | Binary | `node billing-api:api` exits `1`; the first line of standard error is `2 nodes match: use a scope or an id to pick one`, followed by two location lines (CL36) |
 
 ## Out of scope (deferred)
 
@@ -197,7 +202,6 @@ None.
 
 | Question | Blocks |
 |---|---|
-| The full sentences of the `NotIndexed`, `NotFound` and ambiguous-node messages. The usage guide's troubleshooting table covers only `WrongFormat`, `IndexRunning` and no workspace found | Exact-message tests of CL35, CL36 |
 | What `-v` adds to messages, for commands other than `check` | [command-tree](./command-tree.md) help text |
 | Is standard output empty on every failure? | CL35, [json-output](./json-output.md) |
 | Does `index` stream its progress to standard error while it runs, or print only the summary at the end? `Output` as drafted is buffered | CL35, long runs on large workspaces |

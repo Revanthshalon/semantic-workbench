@@ -21,7 +21,7 @@ None. The types and functions named under Errors and Success criteria, such as `
 
 ## Behaviour
 
-**Two indexes at once.** A second `workbench index` started while one runs stops with exit code `1` and the message `an index is already running`. A query run meanwhile answers from the graph as it was (X5).
+**Two indexes at once.** A second `workbench index` started while one runs stops with exit code `1` and the message `an index is already running: wait for it to finish; queries still answer from the last graph`: the `StoreError` text, then the remedy the command line adds. A query run meanwhile answers from the graph as it was (X5).
 
 **An index that fails.** An error rolls the write transaction back. The store holds the graph of the last successful index (X5).
 
@@ -36,7 +36,7 @@ None. The types and functions named under Errors and Success criteria, such as `
 | Test | Level | Asserts |
 |---|---|---|
 | `second_begin_index_is_index_running` | Store | While one writer from `begin_index` is held, a second `begin_index` gives `StoreError::IndexRunning` (X5) |
-| `second_index_exits_1_while_one_runs` | Binary | With one index running, a second exits `1` with `an index is already running`, and a query still answers from the old graph (X5) |
+| `second_index_exits_1_while_one_runs` | Binary | With one index running, a second exits `1` with `an index is already running: wait for it to finish; queries still answer from the last graph`, and a query still answers from the old graph (X5) |
 | `failed_index_changes_nothing` | Store | A writer dropped without `commit` after `replace_file` leaves every read equal to what it was before (X5) |
 
 ## Out of scope (deferred)

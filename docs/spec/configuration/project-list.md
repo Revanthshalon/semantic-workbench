@@ -116,12 +116,16 @@ Before rule CF4 compares paths, and wherever a `RelOrAbsPath` is held:
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| No project | `ConfigProblem { rule: Cf3, field: "projects", .. }` | `1` |
-| An id that is not kebab-case, or that repeats | `ConfigProblem { rule: Cf3, field: "projects[i].id", .. }` | `1` |
-| Two project paths the same, or one inside another | `ConfigProblem { rule: Cf4, field: "projects[i].path", .. }` | `1` |
-| A path field holding `\` | `ConfigProblem { rule: Cf20, field: <the path field>, .. }` | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). `<i>` and `<j>` are list indexes.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| No project | `ConfigProblem { rule: Cf3, .. }` | `projects`: `no project is listed: add at least one` | `1` |
+| An id that is not kebab-case | `ConfigProblem { rule: Cf3, .. }` | `projects[<i>].id`: `"<id>" is not kebab-case: use lowercase letters and digits, joined by single "-"` | `1` |
+| An id that repeats | `ConfigProblem { rule: Cf3, .. }` | `projects[<i>].id`: `"<id>" is already the id of projects[<j>]`, `<j>` being the first one | `1` |
+| Two project paths the same | `ConfigProblem { rule: Cf4, .. }` | `projects[<i>].path`: `"<path>" is the same folder as projects[<j>].path ("<other>")`, at the later project | `1` |
+| A path inside another | `ConfigProblem { rule: Cf4, .. }` | `projects[<i>].path`: `"<path>" is inside projects[<j>].path ("<other>")`, or `"<path>" holds projects[<j>].path ("<other>")` when the later project's path is the outer one | `1` |
+| A path field holding `\` | `ConfigProblem { rule: Cf20, .. }` | The path field: `"<path>" has "\": write paths with "/"` | `1` |
 
 ## Success criteria
 
@@ -142,6 +146,9 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_cf20_backslash_in_a_path_is_a_problem` | Unit | `path: services\billing` gives exactly one problem, `Cf20` at `projects[0].path` |
 | `rule_cf20_backslash_in_an_entry_is_a_problem` | Unit | `entry: src\billing\api.py` gives exactly one problem, `Cf20` at `projects[0].binaries[0].entry` |
 | `normalising_drops_dots_and_empty_segments` | Unit | `./billing/`, `billing//api` and `billing/` normalise to `billing`, `billing/api` and `billing` |
+| `rule_cf3_message_text` | Unit | `version: 1` alone prints `projects: no project is listed: add at least one (CF3)`; `id: Billing` prints `projects[0].id: "Billing" is not kebab-case: use lowercase letters and digits, joined by single "-" (CF3)`; two `billing-api` print `projects[1].id: "billing-api" is already the id of projects[0] (CF3)` |
+| `rule_cf4_message_text` | Unit | Paths `services` and `services/billing` print `projects[1].path: "services/billing" is inside projects[0].path ("services") (CF4)`; the same two in the other order print `projects[1].path: "services" holds projects[0].path ("services/billing") (CF4)`; two at `../billing-api` print `projects[1].path: "../billing-api" is the same folder as projects[0].path ("../billing-api") (CF4)` |
+| `rule_cf20_message_text` | Unit | `path: services\billing` prints `projects[0].path: "services\billing" has "\": write paths with "/" (CF20)` |
 
 ## Out of scope (deferred)
 

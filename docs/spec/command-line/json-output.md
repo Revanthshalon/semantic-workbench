@@ -7,11 +7,11 @@ Depends on: [command-tree](./command-tree.md). Other modules: [queries/query-res
 
 ## Objective
 
-`--json` gives a program the same answer a person reads, as one JSON document. The UTCP manual makes every tool call a `workbench` command with `--json`, so the field names printed here are the contract an AI tool relies on, and a UTCP client captures standard error with the result, so a successful `--json` query must keep standard error empty ([X2](../ground-rules/output-streams.md)). `index --json` prints its summary as a JSON object. When it is done, every query command with `--json` prints exactly one pretty-printed JSON document of its `Answer`, with `result`, `freshness` and `truncated` at the top, and `index --json` prints one JSON object of its `IndexSummary`.
+`--json` gives a program the same answer a person reads, as one JSON document. The UTCP manual makes every tool call a `workbench` command with `--json`, so the field names printed here are the contract an AI tool relies on, and a UTCP client captures standard error with the result, so a successful `--json` query must keep standard error empty ([X2](../ground-rules/output-streams.md)). Every other command with `--json` prints one JSON object too: `index` its `IndexSummary`, `init` its `InitReport`, `check` its problems and notices, and `skills link` its `LinkReport`. `manual` ignores `--json`, because its output is already JSON. When it is done, every query command with `--json` prints exactly one pretty-printed JSON document of its `Answer`, with `result`, `freshness` and `truncated` at the top, and each of the other four prints its one JSON object.
 
 ## Interface
 
-**Commands that print JSON** with `--json`: `status`, `explore`, `node`, `node --file`, `query`, `callers`, `callees`, `impact`, `impact --tests`, `neighbors`, `files`, `deps`, and `index` (below).
+**Commands that print JSON** with `--json`: `status`, `explore`, `node`, `node --file`, `query`, `callers`, `callees`, `impact`, `impact --tests`, `neighbors`, `files`, `deps`, `index`, `init`, `check` and `skills link` (below). `manual` accepts `--json` and ignores it.
 
 | Command | JSON of |
 |---|---|
@@ -54,6 +54,43 @@ The top level of every document:
 
 The values of `warnings` are shown as `…`: each is written as [How each type is written](#how-each-type-is-written) says.
 
+**`init --json`** prints its `InitReport` as one pretty-printed JSON object followed by one newline. Its fields are `root`, `written` and `kept`. Each path is a string with `/` separators: `root` is the absolute workspace folder, and `written` and `kept` are relative to it. With `--enable-shared-skills`, the object also holds `skills`, the `LinkReport` of `skills link` below, and without it `skills` is `null`. On Acme Shop, in an empty folder `/home/you/acme/workspace`:
+
+```json
+{
+  "root": "/home/you/acme/workspace",
+  "written": [
+    ".workbench/config.yml",
+    ".workbench/.gitignore",
+    ".workbench/skills/workbench/SKILL.md",
+    ".workbench/skills/python/SKILL.md",
+    ".workbench/ops/config.yml",
+    ".workbench/ops/contexts/testing.yml",
+    ".workbench/ops/contexts/staging.yml",
+    ".workbench/ops/contexts/production.yml"
+  ],
+  "kept": [],
+  "skills": null
+}
+```
+
+**`check --json`** prints `{ "problems": [...], "notices": [...] }`. `notices` is the `Config.notices` strings. `problems` holds each `ConfigProblem` as `{"rule": "CF6", "field": "..", "message": ".."}`, but `check` reports problems only by failing, and a failure prints no JSON ([CL54](#rules)), so on exit `0` `problems` is always `[]`. The key stays so that the shape does not change if a later release reports problems and exits `0`. On Acme Shop: `{ "problems": [], "notices": [] }`. On `templates/config.yml`, `notices` holds the three notices of [reserved-sections](../configuration/reserved-sections.md#errors).
+
+**`skills link --json`** prints its `LinkReport` as `{ "linked": [...], "kept": [...], "conflicts": [...] }`, each path a string relative to the workspace root, with `/` separators. On Acme Shop after `init`:
+
+```json
+{
+  "linked": [
+    ".claude/skills/python",
+    ".claude/skills/workbench",
+    ".github/skills/python",
+    ".github/skills/workbench"
+  ],
+  "kept": [],
+  "conflicts": []
+}
+```
+
 Every result type is owned by the `queries` feature that returns it and derives `serde::Serialize`; the domain types they hold are owned by [graph-model](../graph-model/README.md) and derive it too. This feature prints them, adds no field, and owns the one table of how each is written.
 
 ### How each type is written
@@ -79,12 +116,13 @@ Field names are the Rust field names. The encodings follow `examples/acme-shop/S
 | `Edge` | `{"source": <NodeId>, "target": <NodeId>, "kind", "data", "site", "provenance", "note", "resolved_by"}`. `kind` is the `EdgeKindName`; `site` is a `Site` or `null`; `resolved_by` a `Resolution` or `null`. `note` is the note of a `Declared` provenance, else `null`. It has no `stage`: the store keeps it, an `Edge` does not |
 | `Edge` `data` | `null` for a kind with none. `Imports`: `{"specifier", "alias", "type_only"}`. `DependsOn`: `{"scope": "build"}`. `ConnectsTo`: `{"protocol": "http"}`. `Mounts`: `{"prefix": <Template> or null, "tags": []}`. `Requests`: `{"method": "get", "path": "/v1/invoices/{invoice_id}"}`. `Sends`: `{"name": ..}`. `Invokes`: `{"words": [..]}` |
 | `Provenance` on its own | The snake-case name as a string. `Declared` is `"declared"`; its note is not part of it, only an `Edge` writes `note` |
-| `FileRecord` | `{"project", "path", "content_hash", "size", "mtime", "language", "status"}`; `mtime` in nanoseconds since 1970 UTC |
+| `FileRecord` | `{"project", "path", "content_hash", "size", "mtime", "indexed_at", "language", "status"}`; `mtime` and `indexed_at` in nanoseconds since 1970 UTC. `examples/acme-shop/SCHEMA.md` has no `indexed_at` yet: it must gain it, with the fixture value of [value-encoding](../storage/value-encoding.md) |
 | `ParseStatus` | `{"type": "parsed"}`, `{"type": "grammar_unavailable"}`, `{"type": "failed", "message": ".."}` |
 | `Root` | `{"type": "binary", "node": <NodeId>}`; the type is `"module"` or `"test"` for those roots |
 | `RoutePath` | `{"route", "binary", "method", "full_path", "uses_defaults", "providers", "tags"}`. It has no `complete`: `is_complete` is a method, not a field |
 | `InferredType` | `{"node", "class", "evidence"}` |
 | `UnmatchedHttpCall`, `UnmatchedMessage`, `MessagePayload` | An object of the fields of the type, `candidates` a list of `NodeId`s |
+| `InitReport`, `LinkReport` | An object of their fields. A `PathBuf` is a string with `/` separators, relative to the workspace root, except `InitReport.root`, which is absolute |
 | `Warning` | `{"code": "stack_named_after_folder", "subject": <NodeId> or null, "message": ".."}` |
 | `ProjectCheckout` | `{"project": "billing-api", "head": {"commit": "<40 hex>", "branch": "main"} or null}` |
 | `FileRef`, `Counts`, `SourceBlock`, `FileView`, and every other struct of a result | An object of the fields of the type, each written as this table says: `{"project": "billing-api", "path": "src/billing/api.py"}`, `{"nodes": 178, "edges": 287, "files": 21}` |
@@ -101,6 +139,7 @@ Field names are the Rust field names. The encodings follow `examples/acme-shop/S
 | CL29 | The document's top-level keys are `result`, `freshness` and `truncated`. `truncated` is `null` for a complete answer and a string otherwise | Command |
 | CL30 | The JSON field names are the field names of the result types, unchanged. Renaming one is a breaking change to the UTCP manual and is made in the same change as the manual | Review |
 | CL31 | `status --json` on a store that was never indexed prints its `Answer<StatusReport>` with `freshness.indexed_at` `null`, and exits `0` | Command |
+| CL54 | With `--json`, `init`, `check` and `skills link` each write exactly one pretty-printed JSON object and a newline to standard output on success: `InitReport`, `{ "problems", "notices" }` and `LinkReport`, written as above. `manual` ignores `--json`. On any failure, with or without `--json`, the problems or the message go to standard error as text, exactly as without `--json`, the exit code is the same, and standard output is empty | Command |
 | CL48 | With `--json`, `index` writes its `IndexSummary` to standard output as one pretty-printed JSON object followed by one newline, and nothing else to standard output. Standard error keeps the progress lines and messages, as without `--json`. On a configuration failure it writes the problems to standard error, writes nothing to standard output and exits `1` | Command |
 
 ## Behaviour
@@ -140,6 +179,12 @@ Field names are the Rust field names. The encodings follow `examples/acme-shop/S
 | `index_json_keeps_progress_on_standard_error` | Binary | The same run: standard output holds only the JSON object, and standard error is not empty (CL48) |
 | `index_json_config_failure_writes_nothing_to_stdout` | Binary | `index --json` on a fixture whose `.workbench/config.yml` breaks a rule: exit `1`, standard output is empty, standard error names the problem (CL48) |
 | [`json_success_writes_nothing_to_standard_error`](../ground-rules/output-streams.md) | Binary | Each query command with `--json`, without `-v`: standard error is empty ([X2](../ground-rules/output-streams.md)) |
+| `init_json_prints_its_report` | Binary | `init --json` in an empty temporary folder: exit `0`, standard output parses as one object with keys `root`, `written`, `kept`, `skills`; `written` is the eight paths above in that order, `kept` is `[]`, `skills` is `null`, and `root` is absolute (CL54) |
+| `init_json_with_shared_skills_holds_the_link_report` | Binary | `init --enable-shared-skills --json`: `skills.linked` is the four links above (CL54) |
+| `check_json_prints_problems_and_notices` | Binary | `check --json` on Acme: exit `0`, standard output is `{"problems": [], "notices": []}` pretty-printed; on `templates/config.yml` copied in, `notices` has three strings (CL54) |
+| `skills_link_json_prints_its_report` | Binary | `skills link --json` after `init` on Acme: `linked` is the four links above, `kept` and `conflicts` are `[]`; a second run has them in `kept` (CL54) |
+| `manual_ignores_json` | Binary | `manual --json` prints the same standard output as `manual` (CL54) |
+| `json_failure_prints_text_on_stderr_and_nothing_on_stdout` | Binary | `check --json` on a configuration with a link to an unknown project: exit `1`, standard output empty, standard error is `projects[0].links[0].project: no project named "ledger" (CF6)` and a newline, the same as without `--json`; `impact x --json` before an index: exit `1`, standard output empty, standard error `no graph yet: run "workbench index"` (CL54) |
 
 ## Out of scope (deferred)
 
@@ -149,5 +194,3 @@ None.
 
 | Question | Blocks |
 |---|---|
-| What `--json` does on `init`, `skills link`, `check` and `manual`: print a JSON report, be accepted and ignored, or be refused? (`index` is decided: CL48. `manual` already prints JSON.) | CL28 for those commands, [wiring](./wiring.md) |
-| On a failure of a query command with `--json`, is standard output empty and the message on standard error only, or is there a JSON error document? (`index` is decided: standard output empty, CL48.) | Exit-1 behaviour of every `--json` query call, the UTCP manual |

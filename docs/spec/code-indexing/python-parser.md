@@ -71,7 +71,7 @@ The file record is written by the caller, [incremental-indexing](./incremental-i
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| Bytes that are not UTF-8 | `ParseError { line: None, message }` | `n/a` |
+| Bytes that are not UTF-8 | `ParseError { line: None, message: "file is not valid UTF-8" }` | `n/a` |
 | A syntax error (PP4) | `ParseError { line: Some(first ERROR or MISSING node's line), message: "syntax error at line <n>" }` | `n/a` |
 
 ## Success criteria
@@ -90,6 +90,7 @@ The file record is written by the caller, [incremental-indexing](./incremental-i
 | `rule_pp6_contains_edges_have_no_site` | Unit | Every `Contains` edge has `TreeSitter`, no site, no `resolved_by`, and the `File` node's parent is the `Project` node |
 | `rule_pp7_python_claims_py_and_pyi` | Unit | `extensions()` is `["py", "pyi"]` |
 | `acme_worker_file_node_id` | Unit | The `File` node of `src/billing/worker.py` has the id `graph.json` gives it |
+| `parse_error_messages_are_exact` | Unit | Bytes `ff fe` give `message == "file is not valid UTF-8"` and `line == None`; `def f(:` gives `message == "syntax error at line 1"` and `line == Some(1)` |
 
 ## Out of scope (deferred)
 

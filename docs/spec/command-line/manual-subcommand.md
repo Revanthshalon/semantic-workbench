@@ -76,11 +76,11 @@ or reads a file written with `workbench manual --workspace ~/acme/workspace > ~/
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A name that is not a mode | `UnknownMode` ([modes](../utcp-manual/modes.md)) | `2` |
-| `operational-support` or `testing-support` | A message that the mode is not available yet ([modes](../utcp-manual/modes.md)) | `1` |
+| A name that is not a mode | `UnknownMode`, `unknown mode "<name>": use "developer-support", "operational-support" or "testing-support"` ([modes](../utcp-manual/modes.md)) | `2` |
+| `operational-support` or `testing-support` | `mode "<mode>" is not available yet: use "developer-support"` ([modes](../utcp-manual/modes.md)) | `1` |
 | No workspace found | `LocateError` ([configuration/workspace-location](../configuration/workspace-location.md)) | `1` |
-| The workspace path holds `"`, `$`, a backtick, `\`, a newline or a NUL | `ManualError::UnsafeWorkspace` | `1` |
-| A tool fails a safety check | `ManualError::UnsafeTool` | `1` |
+| The workspace path holds `"`, `$`, a backtick, `\`, a newline or a NUL | `ManualError::UnsafeWorkspace`, `unsafe workspace path: "<path>" holds the character '<character>'` | `1` |
+| A tool fails a safety check | `ManualError::UnsafeTool`, `unsafe tool "<tool>": <safety error>` ([argument-safety](../utcp-manual/argument-safety.md)) | `1` |
 
 ## Success criteria
 
@@ -90,7 +90,7 @@ or reads a file written with `workbench manual --workspace ~/acme/workspace > ~/
 | `required_arguments_match_the_command` | Unit | In each command, every required positional of its query command is filled by a placeholder, and no two placeholders fill the same argument or flag (UM21) |
 | `manual_lists_twelve_tools` | Binary | `workbench manual` on the fixture: the `tools` names are the twelve of [UM10](../utcp-manual/modes.md), in order (UM24) |
 | `relative_workspace_flag_is_made_absolute` | Binary | Run from the fixture's parent with `--workspace` and the folder's relative name, every command holds the absolute path (UM24) |
-| `reserved_mode_is_refused_before_the_workspace_is_found` | Binary | `manual --mode testing-support` in an empty temporary folder exits `1`, standard error holds "not available yet" and not `--workspace` (UM23) |
+| `reserved_mode_is_refused_before_the_workspace_is_found` | Binary | `manual --mode testing-support` in an empty temporary folder exits `1`, standard error is `mode "testing-support" is not available yet: use "developer-support"` and does not hold `--workspace` (UM23) |
 | `manual_works_before_the_first_index` | Binary | On a fixture copy never indexed: `manual` exits `0`; the `status` template exits `0` and reports not indexed; the `impact` template exits `1` and its output holds `workbench index` (UM25) |
 | `manual_does_not_open_the_store` | Binary | With `graph.db` replaced by bytes that are not SQLite, `manual` exits `0` and prints the manual (UM25) |
 | `every_listed_command_runs_on_the_indexed_fixture` | Binary | On the indexed fixture, each of the twelve commands, filled with sample values, run by `sh`: exit `0`, and standard output parses as JSON with `result` and `freshness` (UM26) |
@@ -100,6 +100,7 @@ or reads a file written with `workbench manual --workspace ~/acme/workspace > ~/
 | `unsafe_workspace_path_exits_1` | Binary | A fixture copy in a folder whose name holds `$`: `manual` exits `1`, standard output is empty, standard error is not (UM26) |
 | [`manual_prints_one_json_document`](../ground-rules/output-streams.md) | Binary | Owned by `ground-rules`; covers the output of this command |
 | [`no_workspace_exits_1_and_names_the_flag`](../configuration/workspace-location.md) | Binary | Owned by `configuration`; covers `manual` with no workspace |
+| `unsafe_workspace_text_on_standard_error` | Binary | A workspace at `/home/you/a$b`: `manual` exits `1`, standard output is empty, and standard error is `unsafe workspace path: "/home/you/a$b" holds the character '$'` (UM26) |
 
 ## Out of scope (deferred)
 
@@ -112,7 +113,6 @@ or reads a file written with `workbench manual --workspace ~/acme/workspace > ~/
 | Question | Blocks |
 |---|---|
 | Does `manual` load and check the configuration, or only locate the workspace? An invalid `config.yml` would exit `1` in the first case and still print a manual in the second | UM24 |
-| The message text of `ManualError::UnsafeWorkspace` and `ManualError::UnsafeTool` on standard error | UM26 |
 | Which load path the usage guide shows first: the `text` call template over a file, or the `cli` call template that runs `manual`. The `text` path is not checked against a client (TO_REFINE) | Interface (loading) |
 | Confirm with a real client that standard error reaches the result of a failed call, as the UTCP pages say (TO_REFINE) | UM26 |
 | Should `status` say that a manual was written by an older version of `workbench`? Not decided | Nothing in Release 1 |

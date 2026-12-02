@@ -85,13 +85,20 @@ pub enum StoreError {
     /// `found` is the version read, or `None` when there was none to read.
     #[error("store was written by another version")]
     WrongFormat { found: Option<u32> },
-    /// No store has been written yet. Display text not set: see Open questions.
+    /// No store has been written yet.
+    #[error("no graph yet: run \"workbench index\"")]
     NotIndexed,
+    /// `remove_file`, or `replace_file` with a `Contains` edge, on a binary's entry `File` node (ST34, ST48).
+    #[error("\"{path}\" is a binary's entry file: it is removed with its binary")]
+    EntryFile { path: RelPath },
     /// Proposed: a row that does not build its domain value.
+    #[error("bad row in \"{table}\": {message}")]
     Row { table: &'static str, message: String },
     /// Proposed: a domain value refused while reading a row.
+    #[error("stored value refused: {0}")]
     Domain(#[from] DomainError),
     /// Proposed: any other error of the database or the file system, with its message.
+    #[error("store failed: {0}")]
     Backend(String),
 }
 ```
@@ -145,17 +152,27 @@ Which operation each part of the program uses:
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| A second `begin_index` while a writer is held | `StoreError::IndexRunning`, `an index is already running` ([X5](../ground-rules/one-index-at-a-time.md#rules)) | `n/a` |
-| The store is of another format version, has no `meta`, or is not SQLite | `StoreError::WrongFormat { found }`, `store was written by another version` ([format-version](./format-version.md)) | `n/a` |
-| No store has been written yet | `StoreError::NotIndexed` ([opening-the-store](./opening-the-store.md)) | `n/a` |
+Each variant has one message, the text of its `#[error]` attribute. `<name>` is a placeholder. A test asserts the whole string. The command line prints the message as it is, and adds a hint after a colon where [wiring](../command-line/wiring.md) says so.
+
+| Condition | Error or code | Message | Exit code |
+|---|---|---|---|
+| A second `begin_index` while a writer is held | `StoreError::IndexRunning` ([X5](../ground-rules/one-index-at-a-time.md#rules)) | `an index is already running` | `n/a` |
+| The store is of another format version, has no `meta`, or is not SQLite | `StoreError::WrongFormat { found }` ([format-version](./format-version.md)) | `store was written by another version` | `n/a` |
+| No store has been written yet | `StoreError::NotIndexed` ([opening-the-store](./opening-the-store.md)) | `no graph yet: run "workbench index"` | `n/a` |
+| `remove_file`, or `replace_file` with a `Contains` edge, on an entry `File` node ([ST34](./replacing-a-file.md#rules), [ST48](./workspace-layer.md#rules)) | `StoreError::EntryFile { path }` | `"<path>" is a binary's entry file: it is removed with its binary`, such as `"src/billing/api.py" is a binary's entry file: it is removed with its binary` | `n/a` |
+| A row does not build its value | `StoreError::Row { table, message }` ([row-mapping](./row-mapping.md)) | `bad row in "<table>": <message>` | `n/a` |
+| A stored value is refused by a domain type | `StoreError::Domain` ([row-mapping](./row-mapping.md)) | `stored value refused: <domain error>`, where `<domain error>` is the `DomainError` text of [errors-and-rule-ids](../graph-model/errors-and-rule-ids.md) | `n/a` |
+| The database or the file system fails | `StoreError::Backend` | `store failed: <message>`, `<message>` being the library's own | `n/a` |
 
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `store_error_index_running_text` | Unit | `StoreError::IndexRunning.to_string()` is `an index is already running` |
+| `store_error_wrong_format_text` | Unit | `StoreError::WrongFormat { found: Some(1) }.to_string()` and the one with `None` are each `store was written by another version` |
+| `store_error_not_indexed_text` | Unit | `StoreError::NotIndexed.to_string()` is `no graph yet: run "workbench index"` |
+| `store_error_entry_file_text` | Unit | `StoreError::EntryFile { path: "src/billing/api.py" }.to_string()` is `"src/billing/api.py" is a binary's entry file: it is removed with its binary` |
+| `store_error_row_domain_backend_text` | Unit | `Row { table: "nodes", message: "framework x" }` is `bad row in "nodes": framework x`; `Domain` of the `DomainError` `rule A1: empty` is `stored value refused: rule A1: empty`; `Backend("disk full")` is `store failed: disk full` |
 | `memory_store_implements_the_port` | Unit | A function generic over `S: GraphStore` compiles and runs with `MemoryStore` (ST1) |
 | `sqlite_store_implements_the_port` | Unit | The same function compiles and runs with `SqliteStore` (ST1) |
 | `writer_graph_sees_uncommitted_stage_one_writes` | Store | On a new store, `begin_index(false)`, `rebuild_workspace_layer` of `acme_workspace_layer()` and `replace_file` of billing's `worker.py` with its parse, without `commit`: the same writer's `graph()` holds that file's nodes and edges and the 27 layer nodes, and `counts()` on the store still gives zeros (ST3, ST30) |
@@ -174,6 +191,5 @@ ST3 is kept by the trait signatures and has no test.
 
 | Question | Blocks |
 |---|---|
-| `StoreError` is sourced only as "includes `IndexRunning`, `WrongFormat { found: Option<u32> }` and `NotIndexed`". `Row`, `Domain` and `Backend` are proposed. Are these the right extra variants? | Every feature's Errors table |
-| `IndexRunning` and `WrongFormat` take their texts from the usage guide's troubleshooting table. No source gives a text for `NotIndexed` ("Not indexed yet" is what `status` reports, not an error), nor for `Row`, `Domain` and `Backend`. What are they? Does `WrongFormat`'s text also carry "Run `workbench index --force`", or does the command line add it? | The `#[error]` attributes of `NotIndexed`, `Row`, `Domain`, `Backend` |
+| `StoreError` is sourced only as "includes `IndexRunning`, `WrongFormat { found: Option<u32> }` and `NotIndexed`". `Row`, `Domain` and `Backend` are proposed, and `EntryFile` is added for entry files. Are these the right extra variants? | Every feature's Errors table |
 | A record whose file was only touched (same hash, new size and mtime) needs its record rewritten without a parse. No `IndexWriter` operation does that alone. Is it `replace_file` with the file's current nodes, or a new `touch_file(record: FileRecord)`? | [replacing-a-file](./replacing-a-file.md), `code-indexing` [incremental-indexing](../code-indexing/incremental-indexing.md) |

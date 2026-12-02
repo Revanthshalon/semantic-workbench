@@ -43,7 +43,7 @@ fn replace_analysis(&mut self, analysis: Analysis) -> Result<(), StoreError>;
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A row of `analysis` is refused by the schema, such as a candidate list of exactly one | `StoreError::Backend` | `n/a` |
+| A row of `analysis` is refused by the schema, such as a candidate list of exactly one | `StoreError::Backend`, `store failed: <message>` | `n/a` |
 
 ## Success criteria
 

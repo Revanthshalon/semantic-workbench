@@ -17,7 +17,7 @@ The store records the version of its schema in `meta`. A newer `workbench` that 
 |---|---|
 | `format_version` | The version of the schema: `2` |
 | `workbench_version` | The version of `workbench` that last wrote the store |
-| `indexed_at` | When the last index started reading files, as a time ([value-encoding](./value-encoding.md)). It is the start, not the end, so that a file saved while a long index runs counts as racy for `code-indexing`'s racy-file rule ([incremental-indexing](../code-indexing/incremental-indexing.md)) |
+| `indexed_at` | When the last index started reading files, as a time ([value-encoding](./value-encoding.md)). It is the start, not the end, so that a file saved while a long index runs is older than the index that read it. It is the time `status` shows. The racy-file rule of `code-indexing` ([incremental-indexing](../code-indexing/incremental-indexing.md)) uses each file record's own `indexed_at`, not this one |
 
 ```rust
 // src/adapters/driven/store/sqlite/mod.rs
@@ -56,8 +56,8 @@ pub const FORMAT_VERSION: u32 = 2;
 | Condition | Error or code | Exit code |
 |---|---|---|
 | `format_version` is not `2` | `StoreError::WrongFormat { found: Some(n) }`, `store was written by another version` | `n/a` |
-| No `meta` table, or no `format_version` row | `StoreError::WrongFormat { found: None }` | `n/a` |
-| The file is not SQLite, with or without `force` | `StoreError::WrongFormat { found: None }`. The command line prints it and exits `1`; the user deletes the file | `1` |
+| No `meta` table, or no `format_version` row | `StoreError::WrongFormat { found: None }`, `store was written by another version` | `n/a` |
+| The file is not SQLite, with or without `force` | `StoreError::WrongFormat { found: None }`, `store was written by another version`. The command line prints it and exits `1`; the user deletes the file | `1` |
 
 ## Success criteria
 
@@ -67,7 +67,7 @@ pub const FORMAT_VERSION: u32 = 2;
 | `store_of_format_2_opens` | Unit | A seeded SQLite store, closed and opened again, opens (ST21) |
 | `store_of_format_1_is_refused` | Unit | After `format_version` is set to `1` by SQL, `open_for_reading` and `open_for_writing` each give `WrongFormat { found: Some(1) }` (ST21) |
 | `store_without_meta_is_refused` | Unit | A SQLite file with only a table `t` gives `WrongFormat { found: None }` (ST21) |
-| `file_that_is_not_sqlite_is_refused` | Unit | A file holding `hello` gives `WrongFormat { found: None }` (ST21) |
+| `file_that_is_not_sqlite_is_refused` | Unit | A file holding `hello` gives `WrongFormat { found: None }`, whose message is `store was written by another version` (ST21) |
 | `force_rebuilds_a_store_of_format_1` | Unit | On that store, `open_for_writing(path, true)`, `begin_index(true)` then `commit` gives a store that opens, with `format_version` `2` (ST21, ST31) |
 | `force_does_not_open_a_file_that_is_not_sqlite` | Unit | A file holding `hello`: `open_for_writing(path, true)` gives `WrongFormat { found: None }` (ST21) |
 

@@ -80,4 +80,3 @@ None.
 |---|---|
 | Whether the backwards walk has a depth limit, or only the walk's node budget | QY39 on deep call chains |
 | Whether a fixture reached by the walk ends it, as a test function does, or the walk continues to the tests that use it | QY39 through fixtures used by fixtures |
-| Whether `tests_to_run` returns `truncated` with the ids left out when the walk budget is reached | QY2 for this feature |

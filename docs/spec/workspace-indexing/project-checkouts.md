@@ -66,7 +66,7 @@ Every index writes the checkout of each project it indexes: rule [P4](../graph-m
 
 **Not a repository.** A folder with no `.git` gives `Checkout::default()`, and `project_checkout` gives `head: None` (WG4, WG6). The project still indexes.
 
-**Acme Shop.** The fixture's four projects are on `main`, so the index writes four checkouts, each with branch `main`.
+**Acme Shop.** `fixtures::acme_checkout()` ([ground-rules](../ground-rules/README.md#testing-strategy)) copies `tests/fixtures/acme/` to a temporary folder and makes `shared-api`, `billing-api`, `ledger-api` and `web-app` each a git repository on `main` with one commit. The `workspace` folder is no project and has no repository. The index writes four checkouts, each with branch `main`. The commit ids are those the helper made. The reference output, `examples/acme-shop/out/workspace.json`, holds made-up ids (the first 40 characters of the hash of the project id) that no real commit can have, so a test compares the branch and the shape of the commit, never the reference ids.
 
 ## Errors
 
@@ -82,6 +82,7 @@ None. What cannot be read is `None` in the `Checkout`.
 | `rule_wg3_worktree_git_file_is_followed` | Unit | The branch of the worktree |
 | `rule_wg4_folder_without_git_gives_an_empty_checkout` | Unit | Both `None` |
 | `rule_wg6_checkout_without_a_commit_has_no_head` | Unit | `Checkout { branch: Some("main"), commit: None }` gives `head: None` |
+| `acme_checkout_projects_are_on_main` | Unit | On a copy from `fixtures::acme_checkout()`, `DiskGit.checkout` of each of the four project folders gives branch `main` and a commit equal to the output of `git rev-parse HEAD` run by the test in that folder; `checkout` of the `workspace` folder gives `Checkout::default()` |
 
 ## Out of scope (deferred)
 

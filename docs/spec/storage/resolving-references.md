@@ -58,7 +58,7 @@ The reference's kind data is stored in the columns of [ST15](./sqlite-schema.md#
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| `edge` is refused by the schema, such as a second edge with the same identity | `StoreError::Backend` | `n/a` |
+| `edge` is refused by the schema, such as a second edge with the same identity | `StoreError::Backend`, `store failed: <message>` | `n/a` |
 
 ## Success criteria
 

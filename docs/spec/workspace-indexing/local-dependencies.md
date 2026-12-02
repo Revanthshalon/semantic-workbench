@@ -63,6 +63,12 @@ Each `ResolvedDependency` becomes one `DependsOn { scope }` edge from the `from`
 
 None. A declared dependency on an unknown project, or on the project itself, is refused by `configuration` before this feature runs.
 
+| Warning | Subject | Message |
+|---|---|---|
+| `DependencyPathNotAProject` (WD4) | the project whose manifest names the path | `local path "<path>" in the manifest of project "<project>" is not a listed project: add it to "projects"` |
+
+`<path>` is the path as the manifest writes it. For example: `local path "../vendored-lib" in the manifest of project "billing-api" is not a listed project: add it to "projects"`. A warning prints as `warning: <message>` plus ` (<subject location>)`.
+
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -70,7 +76,7 @@ None. A declared dependency on an unknown project, or on the project itself, is 
 | `acme_gives_two_manifest_dependencies` | Unit | `billing-api` and `ledger-api` to `shared-api`, `Build`, `Manifest`; no warning |
 | `rule_wd2_declared_dependency_is_declared` | Unit | A declared dependency gives provenance `Declared` with its note and scope |
 | `rule_wd3_declared_dependency_wins_over_discovered` | Unit | One dependency for the pair, `Declared`, with the declared scope and note |
-| `rule_wd4_dependency_path_that_is_no_project_warns` | Unit | No dependency, one `DependencyPathNotAProject` whose subject is the project |
+| `rule_wd4_dependency_path_that_is_no_project_warns` | Unit | No dependency, one `DependencyPathNotAProject` whose subject is the project and whose message is exactly `local path "../vendored-lib" in the manifest of project "billing-api" is not a listed project: add it to "projects"` |
 | `rule_wd5_discover_false_uses_only_declared` | Unit | No `Manifest` dependency and no warning |
 | `acme_depends_on_edges` | Unit | Through `build_workspace_layer`: two `DependsOn` edges with `scope: Build` and `Manifest` |
 
@@ -86,4 +92,3 @@ None. A declared dependency on an unknown project, or on the project itself, is 
 |---|---|
 | How a manifest path is compared with a project's folder: lexically after removing `.` and `..`, or after following symlinks | WD1, WD4 |
 | What a manifest path that leads to the project's own folder gives: nothing, or `DependencyPathNotAProject` | WD1 |
-| The message text of `DependencyPathNotAProject` | WD4 |

@@ -161,6 +161,7 @@ CREATE TABLE files (
   content_hash TEXT NOT NULL CHECK (length(content_hash) = 64),
   size         INTEGER NOT NULL CHECK (size >= 0),
   mtime        INTEGER NOT NULL,
+  indexed_at   INTEGER NOT NULL,
   language     TEXT NOT NULL,
   status       TEXT NOT NULL CHECK (status IN ('parsed', 'failed', 'grammar_unavailable')),
   error        TEXT,
@@ -323,7 +324,8 @@ CREATE TABLE warnings (
   code    TEXT NOT NULL CHECK (code IN
             ('network_name_unknown', 'link_without_shared_network', 'dependency_path_not_a_project',
              'framework_mismatch', 'framework_app_not_found', 'entry_command_mismatch',
-             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder', 'shared_stack_unused')),
+             'flow_round_limit', 'http_call_without_link', 'message_without_link', 'command_not_found', 'dockerfile_unreadable', 'stack_named_after_folder', 'shared_stack_unused',
+             'program_unknown', 'compose_value_ignored')),
   subject TEXT REFERENCES nodes (id) ON DELETE CASCADE,
   message TEXT NOT NULL CHECK (message <> '')
 );
@@ -367,7 +369,7 @@ END;
 | `meta` | key | `format_version`, `workbench_version`, `indexed_at` ([format-version](./format-version.md)) |
 | `nodes` | node, both layers | Each column is the node field, or node data field, of the same name. The comments group the data columns by data type. `kind` is not checked by the table: there are 33 kinds and the list grows with each language, and the domain types refuse an unknown kind |
 | `edges` | edge, both layers | `stage` says which writer operation wrote the edge: `workspace` by `rebuild_workspace_layer`, `1` by `replace_file`, `2a` by `resolve`, and `2b`, `2d` or `2f` by `replace_analysis` for its flow, request, and message and invoke edges. It is not a field of the domain `Edge`, and no read returns it. The data of a kind has typed columns, each filled for its own kind only. A kind that gains data later gets a column in a new format version |
-| `files` | file record | `size` in bytes and `mtime` in nanoseconds, both taken when the file was hashed. `error` holds the parser's message, only for `failed` |
+| `files` | file record | `size` in bytes and `mtime` in nanoseconds, both taken when the file was hashed, and `indexed_at` in nanoseconds, the start of the index that wrote the record. `error` holds the parser's message, only for `failed` |
 | `unresolved_refs` | reference | `resolved` is `1` for a reference that stage 2a resolved or dropped, and `0` for one that is unresolved: the row is kept either way, and `clear_resolutions` sets it to `0` at every index ([resolving-references](./resolving-references.md)). `flow_resolved` is `1` for a reference stage 2b resolved. The kind's data has the same columns as on `edges`, for the code kinds that carry data: `imports`, `mounts`, `requests`, `sends` |
 | `call_sites`, `bindings`, `returns` | call site, assignment, return | Replaced with their file. `shape_value` as in [value-encoding](./value-encoding.md) |
 | `inferred_types`, `reach`, `route_paths`, `route_path_providers`, `unmatched_http_calls`, `unmatched_messages`, `message_payloads` | stage 2 record | Replaced at every index. Candidates are a JSON array of ids, never exactly one. `broker` is the external service a message's connection names, when known |
@@ -462,8 +464,8 @@ Every other rule of the domain needs more than one row to decide, and `Graph::va
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A row breaks a `CHECK`, a `UNIQUE` index or a foreign key | `StoreError::Backend` with SQLite's message | `n/a` |
-| A commit while an edge ends at a missing node | `StoreError::Backend` with SQLite's message | `n/a` |
+| A row breaks a `CHECK`, a `UNIQUE` index or a foreign key | `StoreError::Backend`, `store failed: <message>`, with SQLite's message | `n/a` |
+| A commit while an edge ends at a missing node | `StoreError::Backend`, `store failed: <message>`, with SQLite's message | `n/a` |
 
 ## Success criteria
 

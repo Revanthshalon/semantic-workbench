@@ -50,7 +50,7 @@ One call returns the source of the relevant code, how it connects across project
 ## Reading an answer
 
 - Each step says how it is known: read from source, from a manifest or compose file, written by hand, and which rule resolved it. `flow` means it rests on every caller agreeing. Trust a declared link less than a call read from source.
-- `freshness` says when the graph was indexed and how many files have changed since. If files have changed, or `moved_projects` is not empty, tell the user to run `workbench index`. Never run it yourself.
+- `freshness` says when the graph was indexed and how many files have changed since. If `changed_files` or `new_files` is above `0`, tell the user to run `workbench index`. Never run it yourself.
 - `truncated` says what a budget left out. Ask a narrower question rather than repeating the same one.
 - An error that says to run `workbench index` means the graph is missing. Tell the user.
 

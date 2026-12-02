@@ -34,7 +34,7 @@ pub fn check_apps(graph: &Graph) -> Vec<Warning>;   // FrameworkAppNotFound
 | FW1 | The probe reads the entry file with the same tree-sitter grammar, and only its imports and module-level statements. It never reads another file | Indexer |
 | FW2 | `language()` is `Language::Python`. The probe returns `Some(Framework::Fastapi { app: Some(<app>) })` when the file imports from `fastapi` and either binds `FastAPI(...)` to a name at module level (the app is `<module>.<name>`) or defines a module-level function that returns `FastAPI(...)` or a local name bound to it (the app is `<module>.<function>`) | Indexer |
 | FW3 | The probe returns `None` when the file builds no FastAPI app, or cannot be parsed. `workspace-indexing` then goes on to its next source | Indexer |
-| FW4 | After 2a, every binary whose framework is `Fastapi` with an `app` is checked: when the app's qualified name names no node, or names a node that is neither a `Variable` with role `App` nor a `Function` that returns one, one `FrameworkAppNotFound` warning is raised with the binary as subject. A FastAPI binary with no `app` raises it too | Indexer |
+| FW4 | After 2a, every binary whose framework is `Fastapi` with an `app` is checked: when the app's qualified name names no node, or names a node that is neither a `Variable` with role `App` nor a `Function` that returns one, one `FrameworkAppNotFound` warning is raised with the binary as subject. A FastAPI binary with no `app` raises it too. The messages are those of `FrameworkAppNotFound` in [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md#messages) | Indexer |
 
 ## Behaviour
 
@@ -63,7 +63,7 @@ None. The probe's failure to parse is `None`.
 | `rule_fw2_factory_app` | Unit | The `create_app` source gives app `billing.main.create_app` |
 | `rule_fw3_plain_entry_gives_none` | Unit | `worker.py`'s source gives `None` |
 | `rule_fw3_unparseable_entry_gives_none` | Unit | `def f(:` gives `None` |
-| `rule_fw4_missing_app_warns` | Unit | App `billing.api.application`: one `FrameworkAppNotFound` with the binary as subject |
+| `rule_fw4_missing_app_warns` | Unit | App `billing.api.application`: one `FrameworkAppNotFound` with the binary as subject, whose message is `no node named "billing.api.application" for binary "api" of "billing-api"` |
 | `rule_fw4_app_that_is_not_an_app_warns` | Unit | App naming a `Constant`: one warning |
 | `acme_apps_are_found` | Unit | No `FrameworkAppNotFound` on the Acme graph |
 
@@ -78,6 +78,5 @@ None. The probe's failure to parse is `None`.
 
 | Question | Blocks |
 |---|---|
-| The message of `FrameworkAppNotFound` is not given | `rule_fw4_missing_app_warns` beyond code and subject |
 | How "a function that returns one" is decided for FW4: by a `Return` of a name bound to `FastAPI(...)`, by an inferred return, or by a local `Variable` with role `App` in the function? | `rule_fw4_*` for factory apps |
 | Does the probe also recognise `fastapi.FastAPI(...)` after `import fastapi`? | FW2 for that form |

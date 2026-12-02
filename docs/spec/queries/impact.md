@@ -133,4 +133,3 @@ pub fn impact<S: GraphStore, F: Files>(
 | What a `Module` root means for QY32: which binaries run a node reached only from a named module | QY32 for named modules |
 | How "services that run the binary with no command words" is read from the graph (a `Runs` with no `Invokes`, or the service's command line) | QY33 |
 | Whether the receivers reached across a topic are walked on through the code part, and whether that walk counts against `depth` | QY34 with QY31 |
-| The text of `truncated` when the walk budget cuts `impact` short | QY2 for `impact` |

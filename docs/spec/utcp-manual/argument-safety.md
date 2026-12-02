@@ -29,20 +29,28 @@ pub fn check_workspace_path(path: &Path) -> Result<(), SafetyError>;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SafetyError {
     /// A placeholder is not the whole content of a pair of double quotes.
+    #[error("placeholder \"{name}\" is not alone inside double quotes")]
     UnquotedPlaceholder { name: String },
     /// A placeholder names no property of the schema.
+    #[error("placeholder \"{name}\" names no property")]
     UnknownPlaceholder { name: String },
     /// A property has no placeholder, or more than one.
+    #[error("property \"{name}\" has {count} placeholders: it needs exactly one")]
     PlaceholderCount { name: String, count: usize },
     /// A string property has neither `pattern` nor `enum`.
+    #[error("argument \"{argument}\" has no pattern or enum")]
     MissingPattern { argument: String },
     /// A `pattern` accepts, or an `enum` value holds, a forbidden character.
+    #[error("argument \"{argument}\" allows the character '{character}'")]
     UnsafePattern { argument: String, character: char },
     /// An integer property lacks `minimum` or `maximum`.
+    #[error("argument \"{argument}\" has no minimum or no maximum")]
     MissingRange { argument: String },
     /// A property is neither a string nor an integer.
+    #[error("argument \"{argument}\" is neither a string nor an integer")]
     UnsupportedType { argument: String },
     /// The workspace path holds a forbidden character.
+    #[error("\"{path}\" holds the character '{character}'")]
     UnsafePath { path: PathBuf, character: char },
 }
 ```
@@ -93,14 +101,14 @@ pub enum SafetyError {
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A placeholder not quoted alone | `SafetyError::UnquotedPlaceholder { name }` | `n/a` |
-| A placeholder with no property | `SafetyError::UnknownPlaceholder { name }` | `n/a` |
-| A property with no placeholder, or several | `SafetyError::PlaceholderCount { name, count }` | `n/a` |
-| A string property with no `pattern` or `enum` | `SafetyError::MissingPattern { argument }` | `n/a` |
-| A pattern or enum that admits a forbidden character | `SafetyError::UnsafePattern { argument, character }` | `n/a` |
-| An integer without `minimum` or `maximum` | `SafetyError::MissingRange { argument }` | `n/a` |
-| A property that is not a string or an integer | `SafetyError::UnsupportedType { argument }` | `n/a` |
-| A workspace path with a forbidden character | `SafetyError::UnsafePath { path, character }` | `n/a` |
+| A placeholder not quoted alone | `SafetyError::UnquotedPlaceholder { name }`: `placeholder "<name>" is not alone inside double quotes` | `n/a` |
+| A placeholder with no property | `SafetyError::UnknownPlaceholder { name }`: `placeholder "<name>" names no property` | `n/a` |
+| A property with no placeholder, or several | `SafetyError::PlaceholderCount { name, count }`: `property "<name>" has <count> placeholders: it needs exactly one` | `n/a` |
+| A string property with no `pattern` or `enum` | `SafetyError::MissingPattern { argument }`: `argument "<argument>" has no pattern or enum` | `n/a` |
+| A pattern or enum that admits a forbidden character | `SafetyError::UnsafePattern { argument, character }`: `argument "<argument>" allows the character '<character>'` | `n/a` |
+| An integer without `minimum` or `maximum` | `SafetyError::MissingRange { argument }`: `argument "<argument>" has no minimum or no maximum` | `n/a` |
+| A property that is not a string or an integer | `SafetyError::UnsupportedType { argument }`: `argument "<argument>" is neither a string nor an integer` | `n/a` |
+| A workspace path with a forbidden character | `SafetyError::UnsafePath { path, character }`: `"<path>" holds the character '<character>'` | `n/a` |
 
 ## Success criteria
 
@@ -116,6 +124,7 @@ pub enum SafetyError {
 | `patterns_reject_a_leading_hyphen` | Unit | `NODE_PATTERN` and `TEXT_PATTERN` each refuse `-x`, `--help` and `--file`; `NODE_PATTERN` accepts `shared-api:shared_api.models.Invoice` and `TEXT_PATTERN` accepts `/v1/invoices/{invoice_id}` (UM13) |
 | `workspace_path_with_shell_characters_is_refused` | Unit | Paths holding `"`, `$`, a backtick or `\` each give `UnsafePath` naming the character; `/home/you/acme shop/é` passes (UM15) |
 | `worst_allowed_values_reach_the_command_whole` | Binary | For each string argument of each tool in `workbench manual`: the command, filled with the longest value its pattern allows (300 characters) and with the oddest (spaces, `{`, `}`, `;`, `'`, `(`, `)`, `*`, `?` and `-` after the first character, as the pattern allows), run by `sh` with a stub `workbench` first on `PATH`, gives the stub that value as one argument, unchanged (UM11, UM13) |
+| `safety_error_texts` | Unit | `UnquotedPlaceholder { name: "node" }` is `placeholder "node" is not alone inside double quotes`; `PlaceholderCount { name: "node", count: 2 }` is `property "node" has 2 placeholders: it needs exactly one`; `UnsafePattern { argument: "node", character: '$' }` is `argument "node" allows the character '$'`; `UnsafePath { path: "/a$b", character: '$' }` is `"/a$b" holds the character '$'` |
 
 ## Out of scope (deferred)
 

@@ -73,7 +73,7 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 
 | Table | Value | Mapping |
 |---|---|---|
-| `files` | `FileRecord` | `project`, `path`, `content_hash`, `size`, `mtime`, `language`, `status`. `ParseStatus::Failed { message }` is `failed` with `error` = message |
+| `files` | `FileRecord` | `project`, `path`, `content_hash`, `size`, `mtime`, `indexed_at`, `language`, `status`. `ParseStatus::Failed { message }` is `failed` with `error` = message |
 | `call_sites` | `CallSite` | `from_node` = `from`, the site, `callee`, `arguments` as a JSON array |
 | `bindings` | `Binding` | `in_node` = `within`, `name`, the site, `shape`, `shape_value` |
 | `returns` | `Return` | `in_node` = `within`, the site, `shape`, `shape_value` |
@@ -114,8 +114,8 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A stored value does not parse | `StoreError::Domain` | `n/a` |
-| A row's columns do not fit its kind | `StoreError::Row { table, message }` | `n/a` |
+| A stored value does not parse | `StoreError::Domain`, `stored value refused: <domain error>` | `n/a` |
+| A row's columns do not fit its kind | `StoreError::Row { table, message }`, `bad row in "<table>": <message>` | `n/a` |
 
 ## Success criteria
 
@@ -132,7 +132,7 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 | `failed_status_round_trips` | Store | A record with `ParseStatus::Failed { message: "unexpected indent" }` reads back equal (ST24) |
 | `replace_file_stamps_a_resolved_edge_2a` | Unit | On SQLite, `replace_file` of a `ParsedFile` holding one edge with `resolved_by` `Import` and one with none: the first reads `stage` `2a`, the second `1` (ST47) |
 | `edge_stage_follows_the_writer_operation` | Unit | On SQLite, `rebuild_workspace_layer` of `acme_workspace_layer()` gives 54 edges with `stage` `workspace`; `replace_file` of `worker.py` gives its edges `stage` `1`; `resolve` of a reference gives its edge `2a`; `replace_analysis` gives `acme()`'s `Flow` edge `2b`, its two `Requests` edges `2d`, and its `Sends`, `Receives` and `Invokes` edges `2f`; read by `SELECT stage, count(*) FROM edges GROUP BY stage` (ST44) |
-| `bad_row_is_an_error` | Unit | A `nodes` row written by SQL with `qualified_name` `a..b` makes `node` give `StoreError::Domain` (ST23) |
+| `bad_row_is_an_error` | Unit | A `nodes` row written by SQL with `qualified_name` `a..b` makes `node` give `StoreError::Domain`, whose message starts `stored value refused: ` (ST23) |
 
 ## Out of scope (deferred)
 

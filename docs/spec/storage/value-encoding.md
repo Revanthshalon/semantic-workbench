@@ -30,7 +30,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 | A map of text to lists of text (`BTreeMap<String, Vec<String>>`): a service's `aliases` | Text, a JSON object of arrays of strings, keys sorted, `{}` when empty |
 | A list of node ids (`Candidates`) | Text, a JSON array of 16-character ids, `[]` when empty |
 | A time (`indexed_at`) | Text, UTC, ISO 8601, with fractional seconds when the time has them, such as `2026-11-16T09:12:00Z` or `2026-11-16T10:00:00.5Z`. The store keeps the text; a caller that compares it with an `mtime` in nanoseconds, as `check_file` does, converts it itself ([incremental-indexing](../code-indexing/incremental-indexing.md), [freshness](../queries/freshness.md)) |
-| `FileRecord::mtime` | Integer, nanoseconds since 1970 UTC |
+| `FileRecord::mtime`, `FileRecord::indexed_at` | Integer, nanoseconds since 1970 UTC |
 | `FileRecord::size` | Integer, bytes |
 
 `shape_value` by shape:
@@ -65,7 +65,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 - The workspace node: `scope_type` `workspace`, `scope_name` `NULL`, and `path` and the four span columns `NULL`, since it is declared.
 - Billing's route `GET /{invoice_id}`: `route_method` `get`, `route_path` `/{=invoice_id}`. Its route path's `full_path` is `/v1/invoices/{invoice_id}`, which is a record's text, not a template ([analysis-records](../graph-model/analysis-records.md)).
 - An `Imports` edge from billing's `worker.py`: `provenance` `tree_sitter`, `resolved_by` `cross_project`, `import_type_only` `0`, and a site of three columns.
-- The fixture's file records: `mtime` `1795478400000000000`.
+- The fixture's file records: `mtime` `1795478400000000000` and `indexed_at` `1795478460000000000`, one minute later, so no fixture file is racy.
 
 **`render` is not the encoding.** `Template::render` writes a hole as `{name}`, for display. The store writes `{=name}`, so that a stored template reads back to its parts.
 
@@ -73,9 +73,9 @@ This feature says how each domain value is written into a SQLite column, and rea
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A stored id, hash, name, path or template does not parse | `StoreError::Domain` with the `DomainError` of the type's `parse` | `n/a` |
-| A stored name is not in its enum's set | `StoreError::Row { table, message }` | `n/a` |
-| A JSON column is not the JSON its value needs | `StoreError::Row { table, message }` | `n/a` |
+| A stored id, hash, name, path or template does not parse | `StoreError::Domain` with the `DomainError` of the type's `parse`, `stored value refused: <domain error>` | `n/a` |
+| A stored name is not in its enum's set | `StoreError::Row { table, message }`, `bad row in "<table>": <message>` | `n/a` |
+| A JSON column is not the JSON its value needs | `StoreError::Row { table, message }`, `bad row in "<table>": <message>` | `n/a` |
 
 ## Success criteria
 
@@ -84,7 +84,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 | `node_id_column_is_16_lowercase_hex` | Unit | The workspace node's id is written `cf04ba99fe901113` (ST5) |
 | `bad_id_column_is_an_error` | Unit | Reading `CF04BA99FE901113` gives `StoreError::Domain` (ST5) |
 | `names_round_trip_through_their_columns` | Unit | Every `NodeKindName`, `EdgeKindName`, `Resolution`, provenance, `WarningCode`, `HttpMethod` and `Language` value reads back from its column equal (ST6) |
-| `unknown_name_is_an_error` | Unit | Reading `kind` `gadget` gives `StoreError::Row` (ST6) |
+| `unknown_name_is_an_error` | Unit | Reading `kind` `gadget` gives `StoreError::Row`, whose message starts `bad row in "nodes": ` (ST6) |
 | `workspace_scope_has_no_name` | Unit | `Scope::Workspace` writes `workspace` and `NULL`; `Scope::Stack(ledger)` writes `stack` and `ledger` (ST7) |
 | `declared_origin_is_five_nulls` | Unit | `Origin::Declared` writes five `NULL`s and reads back as `Declared` (ST7) |
 | `template_round_trips` | Unit | `[Text("/v1/invoices/"), Hole("invoice_id"), Unknown]` writes `/v1/invoices/{=invoice_id}{?}` and reads back equal (ST8) |

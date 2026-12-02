@@ -84,8 +84,17 @@ All five are `Declared` with no note. The two topic links name one topic, so one
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A link's service does not exist, or exists in several stacks and the link gives no `stack` | `ConfigProblem { rule: ConfigRule::Cf18, .. }` | `n/a` |
+| A link's service does not exist, or exists in several stacks and the link gives no `stack` | `ConfigProblem { rule: ConfigRule::Cf18, .. }`, text below | `n/a` |
 
+A problem prints as `<field>: <message> (CF18)`. The field is `projects[<i>].links[<j>].service`, `<i>` and `<j>` being the indexes of the project and of the link in the configuration.
+
+| Case | Message |
+|---|---|
+| `service` names no service in any stack, and the link gives no `stack` | `no service named "<service>" in any stack` |
+| The link gives `stack`, and that stack has no such service | `no service named "<service>" in stack "<stack>"` |
+| The service exists in several stacks and the link gives no `stack` | `service "<service>" exists in several stacks (<stacks>): add "stack"`, with `<stacks>` the names in double quotes, in stack order, joined by `, ` |
+
+For example, on `web-app`, `projects[3].links[0].service: service "api" exists in several stacks ("billing-api", "ledger"): add "stack" (CF18)`.
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -96,8 +105,8 @@ All five are `Declared` with no note. The two topic links name one topic, so one
 | `rule_wk3_project_target` | Unit | `{project: billing-api, via: http}` leads to Project `billing-api` |
 | `rule_wk4_topic_is_created_once_for_publisher_and_subscriber` | Unit | One `Topic`, one `Publishes`, one `Subscribes`; the topic's id is `e6ed7e6fe039cc1e` |
 | `rule_wk4_queue_link_gives_a_queue` | Unit | `via: queue` gives a `Queue` node below its service |
-| `rule_cf18_unknown_service` | Unit | One problem, `ConfigRule::Cf18` |
-| `rule_cf18_ambiguous_service_needs_stack` | Unit | `{service: api, via: http}` gives one problem, `ConfigRule::Cf18` |
+| `rule_cf18_unknown_service` | Unit | `{service: redis, via: database}` on `web-app` gives one problem, `ConfigRule::Cf18`, printing exactly `projects[3].links[0].service: no service named "redis" in any stack (CF18)`; with `stack: ledger` it prints `projects[3].links[0].service: no service named "redis" in stack "ledger" (CF18)` |
+| `rule_cf18_ambiguous_service_needs_stack` | Unit | `{service: api, via: http}` on `web-app` gives one problem, `ConfigRule::Cf18`, printing exactly `projects[3].links[0].service: service "api" exists in several stacks ("billing-api", "ledger"): add "stack" (CF18)` |
 
 ## Out of scope (deferred)
 
@@ -113,4 +122,3 @@ All five are `Declared` with no note. The two topic links name one topic, so one
 | Question | Blocks |
 |---|---|
 | A topic or queue link whose service is a built `Service`, not an `ExternalService`: a `Topic` must sit below an `ExternalService` (T2). Is it a problem, and under which rule? | WK4 |
-| The `field` and `message` of the `CF18` problem | CF18 |

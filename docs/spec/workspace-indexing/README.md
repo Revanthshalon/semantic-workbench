@@ -16,10 +16,10 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 |---|---|---|---|
 | [pyproject-manifest](./pyproject-manifest.md) | Reading `pyproject.toml` for uv and poetry: local paths and their scope, scripts, import names, `ManifestError` | WM1 to WM7 | none |
 | [local-dependencies](./local-dependencies.md) | Discovered and declared local dependencies merged into `DependsOn` edges; `DependencyPathNotAProject` | WD1 to WD5 | pyproject-manifest |
-| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC15 | none |
-| [dockerfiles](./dockerfiles.md) | Reading a Dockerfile's stages, `FROM`, `ARG`, `ENV`, `ENTRYPOINT` and `CMD` | WF1 to WF6 | none |
-| [service-command-line](./service-command-line.md) | The command line a built service runs, by Docker's rules, its source, the program it names and its command words; `DockerfileUnreadable` | WE1 to WE10 | compose-files, dockerfiles, pyproject-manifest |
-| [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder`, `SharedStackUnused` | WS1 to WS8 | compose-files |
+| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC18 | none |
+| [dockerfiles](./dockerfiles.md) | Reading a Dockerfile's stages, `FROM`, `ARG`, `ENV`, `ENTRYPOINT` and `CMD` | WF1 to WF7 | none |
+| [service-command-line](./service-command-line.md) | The command line a built service runs, by Docker's rules, its source, the program it names and its command words; `DockerfileUnreadable`, `ProgramUnknown` | WE1 to WE14 | compose-files, dockerfiles, pyproject-manifest |
+| [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder`, `SharedStackUnused`, `ComposeValueIgnored` | WS1 to WS9 | compose-files |
 | [networks](./networks.md) | Each network's real name, its node, scope and origin, `Joins` edges; `NetworkNameUnknown`; `CF15` | WN1 to WN9, CF15 | stacks |
 | [service-matching](./service-matching.md) | Which project and binary each service is: `Runs`, `BuiltFrom` or an external service; `E10`, `CF14`, `CF16` | WV1 to WV9, E10, CF14, CF16 | stacks, service-command-line |
 | [binary-frameworks](./binary-frameworks.md) | The framework-probe port, each binary's framework and app; `FrameworkMismatch`, `EntryCommandMismatch` | WB1 to WB8 | service-matching |
@@ -65,7 +65,7 @@ pub enum Subject {
 }
 ```
 
-This module raises eight warning codes: `DependencyPathNotAProject`, `DockerfileUnreadable`, `StackNamedAfterFolder`, `SharedStackUnused`, `NetworkNameUnknown`, `FrameworkMismatch`, `EntryCommandMismatch` and `LinkWithoutSharedNetwork`. The other five codes of `WarningCode` are raised by `code-indexing`.
+This module raises ten warning codes: `DependencyPathNotAProject`, `DockerfileUnreadable`, `ProgramUnknown`, `ComposeValueIgnored`, `StackNamedAfterFolder`, `SharedStackUnused`, `NetworkNameUnknown`, `FrameworkMismatch`, `EntryCommandMismatch` and `LinkWithoutSharedNetwork` (defined in [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md)). The other five codes of `WarningCode` are raised by `code-indexing`. `DockerfileUnreadable` is only for a Dockerfile that is missing or not UTF-8; no program found is `ProgramUnknown`.
 
 ### The order of stacks
 
@@ -77,7 +77,13 @@ A compose file or Dockerfile path stored in a node's origin is a `RelPath` from 
 
 ### Configuration problems
 
-`CF14` to `CF19` are rules of the configuration guide that need files on disk. This module checks them during `index`, and reports each as a `ConfigProblem { rule, field, message }` with the `ConfigRule` of [config-errors](../configuration/config-errors.md). `check` does not report them. A broken one stops the index before anything is written. A warning never stops it.
+`CF14` to `CF19` and `CF26` are rules of the configuration guide that need files on disk, and `CF11` has two halves ([WS4](./stacks.md#rules)) that do too. This module checks them during `index`, and reports each as a `ConfigProblem { rule, field, message }` with the `ConfigRule` of [config-errors](../configuration/config-errors.md). `check` does not report them. A broken one stops the index before anything is written. A warning never stops it.
+
+A problem prints as `<field>: <message> (<rule id>)`. A `field` is a path into the configuration, with list indexes from `0`: `projects[<i>]` and `compose[<i>]`. `<stack field>`, used by the features below, is `compose[<i>]` for a shared stack and `projects[<i>].compose` for a project's own stack.
+
+### Message texts
+
+Every error, warning and problem of this module has an exact template in a table in the Errors section of the feature that owns it, with `<name>` for each placeholder: [compose-files](./compose-files.md#errors), [pyproject-manifest](./pyproject-manifest.md#errors), [service-command-line](./service-command-line.md#errors), [stacks](./stacks.md#errors), [networks](./networks.md#errors), [service-matching](./service-matching.md#errors), [binary-frameworks](./binary-frameworks.md#errors), [projects-and-binaries](./projects-and-binaries.md#errors), [links](./links.md#errors), [link-network-check](./link-network-check.md#errors), [local-dependencies](./local-dependencies.md#errors), [workspace-layer](./workspace-layer.md#errors) and [index-workspace-layer](./index-workspace-layer.md#errors). The style is: a lower-case first word, no final period, names of things in double quotes, and a hint after a colon where one helps. A warning prints as `warning: <message>`, plus ` (<subject location>)` when it has a subject. A test asserts the full string.
 
 ### Ports
 
@@ -145,7 +151,7 @@ python3 -I examples/acme-shop/workspace.py   # the reference output: "ok: 27 nod
 | `src/use_cases/index/links.rs` | `resolve_links`, `check_link_networks` |
 | `src/use_cases/index/workspace_layer.rs` | `build_workspace_layer` |
 | `src/use_cases/index/mod.rs` | `IndexWorkspace` |
-| `tests/fixtures/acme/` | The Acme Shop workspace as files, with a `pyproject.toml` in each Python project |
+| `tests/fixtures/acme/` | The Acme Shop workspace as files, laid out as in [example-workspace.md](../../example-workspace.md#the-application): `workspace/.workbench/config.yml`, the three compose files, the two Dockerfiles, a `pyproject.toml` in each Python project and the source of `examples/acme-shop/src/`, whose nodes and spans are those of `examples/acme-shop/site/graph.json` |
 
 ### Code style
 
@@ -162,10 +168,10 @@ fn rule_cf19_missing_entry() {
 
 ### Testing strategy
 
-- **Readers:** unit tests on text written in the test, including the Acme Shop files copied as strings.
+- **Readers:** unit tests on text written in the test. The Acme Shop tests read the text of the files under `tests/fixtures/acme/` (read only, from `CARGO_MANIFEST_DIR`), so the specs' examples and the fixture cannot drift apart.
 - **Resolvers and builder:** unit tests on values. `fixtures::acme_config()` gives the validated Acme configuration, and the Acme files are passed as strings. No test of a resolver touches the disk.
-- **Disk adapters:** unit tests in a temporary folder made with `tempfile`.
-- **Use case:** store tests on `MemoryStore` with `tests/fixtures/acme/` on disk.
+- **Disk adapters:** unit tests in a temporary folder made with `tempfile`. A test that needs the Acme files on disk, and git repositories in its project folders, calls `fixtures::acme_checkout()` ([ground-rules](../ground-rules/README.md#testing-strategy)), which copies `tests/fixtures/acme/` to a temporary folder and runs `git init -b main`, `git add -A` and `git commit` in each project folder with author and committer `Acme Test <test@acme.invalid>` and date `2026-01-01T00:00:00Z`. `git` is a dev-time tool of the tests, not a crate.
+- **Use case:** store tests on `MemoryStore` with a copy from `fixtures::acme_checkout()`. A test that breaks a file changes the copy, never `tests/fixtures/acme/`.
 - **Acme Shop:** `build_workspace_layer` on the Acme inputs equals `fixtures::acme_workspace_layer()` of [graph-validation](../graph-model/graph-validation.md), node for node and edge for edge, and so the ids of `examples/acme-shop/site/graph.json`.
 
 Each test names its level: **Unit**, **Store** or **Binary**, as the [ground rules](../ground-rules/README.md#testing-strategy) define them.

@@ -22,8 +22,8 @@ pub enum FileChange {
     Gone,
 }
 
-/// `indexed_at` is `meta`'s, in nanoseconds since 1970 UTC.
-pub fn check_file<F: Files>(files: &F, path: &Path, record: &FileRecord, indexed_at: i64, force: bool)
+/// The racy-file rule uses `record.indexed_at`, the file record's own time, in nanoseconds since 1970 UTC.
+pub fn check_file<F: Files>(files: &F, path: &Path, record: &FileRecord, force: bool)
     -> Result<FileChange, FilesError>;
 
 // src/use_cases/index/code.rs
@@ -43,9 +43,9 @@ pub struct CodeSummary { pub files_read: u64, pub files_skipped: u64, pub failed
 | Id | Rule | Enforced |
 |---|---|---|
 | PI1 | `check_file` stats the file first. A file that is gone gives `Gone`. A size or mtime that differs from the record goes to hashing | Indexer |
-| PI2 | A size and mtime equal to the record give `Unchanged` without reading the file, unless the file is racy: its recorded mtime is not at least `RACY_WINDOW_NS` (2 seconds) older than `indexed_at`. A racy file goes to hashing | Indexer |
+| PI2 | A size and mtime equal to the record give `Unchanged` without reading the file, unless the file is racy: its recorded mtime is not at least `RACY_WINDOW_NS` (2 seconds) older than that file record's own `indexed_at`, not the store's `meta` value. A racy file goes to hashing | Indexer |
 | PI3 | Hashing reads the bytes once. A hash equal to the record gives `Touched` with the new stat. A different hash gives `Changed` with the stat, the bytes and the hash. With `force`, the stat steps are skipped and the file is always hashed | Indexer |
-| PI4 | `check_file` writes nothing. `index` writes the new size and mtime of a `Touched` file into its record and keeps its nodes; a query writes nothing | Indexer |
+| PI4 | `check_file` writes nothing. `index` writes the new size and mtime of a `Touched` file, and the start time of that index as its `indexed_at`, into its record and keeps its nodes; a query writes nothing | Indexer |
 | PI5 | `index` parses a file when it has no record, when `check_file` gives `Changed`, when its record is `GrammarUnavailable` ([F4](../graph-model/file-records.md)), or when `--force` is given. Replacing or removing another file never sends a file back to be parsed: a reference is kept, and 2a resolves it again at every index ([SP2](./analysis-pipeline.md)) | Indexer |
 | PI6 | A `Changed` file is parsed from the bytes `check_file` returned; it is not read a second time | Indexer |
 | PI7 | A record whose file is gone, or newly excluded, is removed with its nodes ([replacing-a-file](../storage/replacing-a-file.md)) | Indexer |
@@ -60,11 +60,11 @@ pub struct CodeSummary { pub files_read: u64, pub files_skipped: u64, pub failed
 | Time | What happens | `services.py` on disk | Its record |
 |---|---|---|---|
 | 10:00:00.2 | You save `services.py` | 1,200 bytes, mtime 10:00:00, hash A | none |
-| 10:00:00.5 | `index` starts, so `indexed_at` is 10:00:00.5. It hashes the file | the same | 1,200 bytes, mtime 10:00:00, hash A |
+| 10:00:00.5 | `index` starts, so the record's `indexed_at` is 10:00:00.5. It hashes the file | the same | 1,200 bytes, mtime 10:00:00, indexed_at 10:00:00.5, hash A |
 | 10:00:00.8 | You change `<` to `>` and save | 1,200 bytes, mtime 10:00:00, hash B | the same |
 | 10:20:00 | You run `workbench impact process` | the same | the same |
 
-The recorded mtime 10:00:00 is not 2 seconds older than `indexed_at` 10:00:00.5, so the file is racy. It is hashed, hash B differs, and the answer reports one changed file; the next `index` parses it. After a later index at 10:25 the stat is trusted again. A file system clock that runs behind the machine's defeats the rule; `--force` is the way out.
+The recorded mtime 10:00:00 is not 2 seconds older than the record's `indexed_at` 10:00:00.5, so the file is racy. It is hashed, hash B differs, and the answer reports one changed file; the next `index` parses it. After a later index at 10:25 hashes the file and gives it `indexed_at` 10:25, the stat is trusted again. A file system clock that runs behind the machine's defeats the rule; `--force` is the way out.
 
 **Replacing a file.** A `Changed` file is replaced as [replacing-a-file](../storage/replacing-a-file.md) sets out: its nodes and what hangs from them go, and the new parse goes in. No other file is parsed again: a file that referred to something the change removed keeps its references, and 2a, which resolves every reference at every index, leaves the reference unresolved once its target is gone.
 
@@ -86,8 +86,8 @@ The recorded mtime 10:00:00 is not 2 seconds older than `indexed_at` 10:00:00.5,
 | Test | Level | Asserts |
 |---|---|---|
 | `rule_pi1_gone_file_is_gone` | Unit | A deleted file gives `Gone` |
-| `rule_pi2_unchanged_stat_is_not_read` | Unit | Equal size and mtime, mtime 10 s before `indexed_at`: a counting `Files` sees no `read`, result `Unchanged` |
-| `rule_pi2_racy_file_is_hashed_again` | Unit | Equal size and mtime, mtime 1 s before `indexed_at`, new bytes: `Changed` |
+| `rule_pi2_unchanged_stat_is_not_read` | Unit | Equal size and mtime, mtime 10 s before the record's `indexed_at`: a counting `Files` sees no `read`, result `Unchanged` |
+| `rule_pi2_racy_file_is_hashed_again` | Unit | Equal size and mtime, mtime 1 s before the record's `indexed_at`, new bytes: `Changed` |
 | `rule_pi3_touched_file_is_not_parsed` | Unit | A newer mtime and the same bytes: `Touched`; after `index`, no parse and the record holds the new mtime |
 | `rule_pi3_force_skips_the_stat` | Unit | With `force`, equal stat, same bytes: the file is read and hashed |
 | `rule_pi4_check_writes_nothing` | Unit | `check_file` on a `Touched` file leaves the store unchanged |

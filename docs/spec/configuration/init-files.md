@@ -27,8 +27,10 @@ pub fn init(dir: &Path) -> Result<InitReport, InitError>;
 #[derive(Debug, thiserror::Error)]
 pub enum InitError {
     /// `<dir>/.workbench/config.yml` already exists. Nothing is written.
+    #[error("\".workbench/config.yml\" already exists: nothing was written")]
     AlreadyInitialised,
     /// A file or folder `init` cannot write. Files already written stay.
+    #[error("cannot write \"{path}\": {reason}")]
     Io { path: PathBuf, reason: String },
 }
 ```
@@ -98,10 +100,10 @@ The resulting folder:
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| `<dir>/.workbench/config.yml` exists | `InitError::AlreadyInitialised` | `1` |
-| A file or folder cannot be written | `InitError::Io { path, reason }`, naming the path and the reason | `1` |
+| Condition | Error or code | Text | Exit code |
+|---|---|---|---|
+| `<dir>/.workbench/config.yml` exists | `InitError::AlreadyInitialised` | `".workbench/config.yml" already exists: nothing was written` | `1` |
+| A file or folder cannot be written | `InitError::Io { path, reason }` | `cannot write "<path>": <reason>` | `1` |
 
 ## Success criteria
 
@@ -116,6 +118,7 @@ The resulting folder:
 | `ops_config_is_the_template` | Unit | `ops/config.yml` equals `templates/ops/config.yml` |
 | `skills_are_the_templates` | Unit | Both `SKILL.md` files equal their templates |
 | `init_writes_nothing_outside_dot_workbench` | Unit | After `init` in an empty temporary folder, the folder holds only `.workbench/` (IN3) |
+| `init_error_texts` | Unit | `InitError::AlreadyInitialised.to_string()` is `".workbench/config.yml" already exists: nothing was written`; `InitError::Io { path: "/w/.workbench/skills", reason: "not a directory" }.to_string()` is `cannot write "/w/.workbench/skills": not a directory` |
 
 ## Out of scope (deferred)
 
@@ -131,6 +134,5 @@ The resulting folder:
 | Question | Blocks |
 |---|---|
 | The exact text of `templates/starter.yml`. The source fixes only its parts: `version: 1`, the `storage` block, and one commented project entry | init-files |
-| The text of `InitError::AlreadyInitialised`, and whether it names the path | init-files, manage-output |
 | `init` in a folder inside an existing workspace, such as `~/acme/workspace/notes`: does it set up a second workspace there, or refuse? | init-files |
 | The order of the paths in `written` and `kept`, and whether they are relative to `dir` or absolute | init-files, manage-output |

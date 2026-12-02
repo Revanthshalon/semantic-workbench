@@ -570,12 +570,14 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 | `FrameworkMismatch` | The configuration or a compose command names one framework for a binary, and its entry file builds another, or names none while it builds an app | The binary |
 | `FrameworkAppNotFound` | A FastAPI binary's `app` names no node, or a node that is not an app or a function that returns one | The binary |
 | `EntryCommandMismatch` | A service's command line, from compose or its Dockerfile, runs a module other than the binary's configured entry | The binary |
-| `DockerfileUnreadable` | A service's Dockerfile is missing, or cannot be read | The service |
+| `DockerfileUnreadable` | A service's Dockerfile is missing, or its bytes are not valid UTF-8 | The service |
 | `FlowRoundLimit` | Carrying types and text through calls stopped at its round limit before it settled | none |
 | `HttpCallWithoutLink` | An HTTP call matches a route served by a binary of another project, and the caller declares no `http` link to a service that runs that binary | The node the call is in |
 | `MessageWithoutLink` | A producer or consumer names a topic or queue that is not declared, or one the caller's project declares no link for | The node that sends or receives |
 | `CommandNotFound` | A compose service's command words name no `Command` of the binary it runs | The service |
 | `StackNamedAfterFolder` | A stack's Compose name comes from its first file's folder, because neither its compose files nor the configuration give a `name`, and a link names that stack with `stack` | The stack |
+| `ProgramUnknown` | The program of a service's command line cannot be found: its `build.target` names no stage, a program word holds a `$`, or a quote is not closed | The service |
+| `ComposeValueIgnored` | A `container_name` or an alias holds a `${` value, and is ignored | The service |
 | `SharedStackUnused` | A shared stack, from the top-level `compose` list, is used by no project: it lists no `projects`, no project is mapped in its `services`, and no service builds from a project folder | The stack |
 
 | Id | Rule | Enforced |

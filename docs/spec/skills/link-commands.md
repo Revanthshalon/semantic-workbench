@@ -68,7 +68,7 @@ writes the eight files of `init`, then makes the four links of [skill-links](./s
 | No workspace found (`skills link`) | The error of [workspace-location](../configuration/workspace-location.md) | `1` |
 | A `--platform` value other than `claude` or `copilot` | A command-line error from [command-tree](../command-line/command-tree.md), naming the value | `2` |
 | `init` fails (`init --enable-shared-skills`) | `init`'s error, such as `InitError::AlreadyInitialised` ([init-files](../configuration/init-files.md)) | `1` |
-| Linking fails | `SkillsError::Io`, naming the path ([skill-links](./skill-links.md#errors)) | `1` |
+| Linking fails | `SkillsError::Io`, `cannot link "<path>": <reason>` ([skill-links](./skill-links.md#errors)) | `1` |
 
 ## Success criteria
 

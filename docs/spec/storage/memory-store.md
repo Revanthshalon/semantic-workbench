@@ -89,7 +89,7 @@ pub(crate) fn round_trip_of_acme<S: GraphStore>(store: S) -> Result<(), Box<dyn 
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| `begin_index` while a `MemoryWriter` is held | `StoreError::IndexRunning` | `n/a` |
+| `begin_index` while a `MemoryWriter` is held | `StoreError::IndexRunning`, `an index is already running` | `n/a` |
 | `commit` while an edge ends at a missing node | The `StoreError` variant chosen in [store-port](./store-port.md#open-questions) | `n/a` |
 
 ## Success criteria

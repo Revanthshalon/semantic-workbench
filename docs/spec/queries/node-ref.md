@@ -55,7 +55,8 @@ pub fn parse_file_ref(text: &str) -> Result<FileRef, QueryError>;
 | The reference matches no node | `QueryError::NotFound { asked }` | `n/a` |
 | The name matches several nodes | `QueryError::Ambiguous(Vec<Location>)`, one per match | `n/a` |
 | The store fails | `QueryError::Store(error)` | `n/a` |
-| `parse_file_ref` text with no `:` or an invalid part | Refused; the variant is an open question | `n/a` |
+| `parse_file_ref` text with no `:` or an invalid part | `QueryError::BadReference { text, form: "\"<project>:<path>\"" }`, `"<text>" is not a valid reference: write "<project>:<path>"` | `n/a` |
+| `NodeRef::parse` of an empty text, an empty scope (`:Invoice`) or an empty qualified name (`shared-api:`) | `QueryError::BadReference { text, form: "\"<scope>:<qualified name>\", a qualified name or a node id" }`, `"<text>" is not a valid reference: write "<scope>:<qualified name>", a qualified name or a node id` | `n/a` |
 
 ## Success criteria
 
@@ -69,6 +70,7 @@ pub fn parse_file_ref(text: &str) -> Result<FileRef, QueryError>;
 | `unknown_name_is_not_found` | Unit | `NotFound`, with `asked` the text given (QY9) |
 | `file_ref_is_split_at_the_first_colon` | Unit | `billing-api:src/billing/worker.py` gives project `billing-api` and path `src/billing/worker.py` (QY54) |
 | `file_ref_without_colon_is_refused` | Unit | `src/billing/worker.py` is refused (QY54) |
+| `bad_references_are_refused_with_text` | Unit | `src/billing/worker.py` through `parse_file_ref` gives `BadReference` whose message is `"src/billing/worker.py" is not a valid reference: write "<project>:<path>"`; `:Invoice` through `NodeRef::parse` gives `BadReference` whose message is `":Invoice" is not a valid reference: write "<scope>:<qualified name>", a qualified name or a node id` (QY8) |
 
 ## Out of scope (deferred)
 
@@ -78,8 +80,6 @@ None.
 
 | Question | Blocks |
 |---|---|
-| Which `QueryError` variant `parse_file_ref` refuses with; the sources name none | QY54's error |
-| Which text `NodeRef::parse` refuses, and with which error: an empty text, an empty scope (`:Invoice`), an empty qualified name (`shared-api:`) | The error cases of `parse` |
 | Whether hex is matched case-insensitively for an id | QY7's test of upper-case text |
 | A qualified name that is itself sixteen hex characters is read as an id and cannot be named without a scope | Whether QY7 needs an escape |
 | How a node in the `Workspace` scope, such as Network `acme-backbone`, is named with a scope, if at all | Naming workspace nodes |

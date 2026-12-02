@@ -64,21 +64,21 @@ Every connection is opened with:
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| `open_for_reading` of a file that does not exist | `StoreError::NotIndexed` | `n/a` |
-| The file is not SQLite, has no `meta`, or is of another format version | `StoreError::WrongFormat { found }` ([format-version](./format-version.md)) | `n/a` |
-| `begin_index` on a store opened for reading | Not set: see Open questions | `n/a` |
-| The file cannot be opened or created | `StoreError::Backend` with the message | `n/a` |
+| `open_for_reading` of a file that does not exist | `StoreError::NotIndexed`, `no graph yet: run "workbench index"` | `n/a` |
+| The file is not SQLite, has no `meta`, or is of another format version | `StoreError::WrongFormat { found }`, `store was written by another version` ([format-version](./format-version.md)) | `n/a` |
+| `begin_index` on a store opened for reading | `StoreError::Backend("store opened for reading")`, `store failed: store opened for reading` | `n/a` |
+| The file cannot be opened or created | `StoreError::Backend`, `store failed: <message>` | `n/a` |
 
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `connection_settings_are_set` | Unit | On a store opened either way, `PRAGMA journal_mode` gives `wal`, `PRAGMA foreign_keys` `1`, `PRAGMA synchronous` `1` and `PRAGMA busy_timeout` `0` (ST16) |
-| `reading_a_missing_file_is_not_indexed` | Unit | `open_for_reading` of a path in an empty folder gives `StoreError::NotIndexed`, and the file still does not exist (ST18) |
+| `reading_a_missing_file_is_not_indexed` | Unit | `open_for_reading` of a path in an empty folder gives `StoreError::NotIndexed`, whose message is `no graph yet: run "workbench index"`, and the file still does not exist (ST18) |
 | `writing_a_missing_file_creates_the_schema` | Unit | `open_for_writing` of a new path creates the file; `meta()` gives `format_version` `2` (ST18) |
 | `reading_open_writes_nothing` | Unit | After a store is seeded and closed, `open_for_reading` and every read leave the file's bytes and its `-wal` file unchanged (ST17) |
-| `reading_open_cannot_begin_an_index` | Unit | `begin_index(false)` on a store opened for reading returns an error (ST17) |
-| `reader_sees_old_graph_while_writer_holds` | Unit | With a writer from one `open_for_writing` holding a `remove_file` of billing's `worker.py`, a second store from `open_for_reading` still finds its nodes |
+| `reading_open_cannot_begin_an_index` | Unit | `begin_index(false)` on a store opened for reading returns `StoreError::Backend`, whose message is `store failed: store opened for reading` (ST17) |
+| `reader_sees_old_graph_while_writer_holds` | Unit | With a writer from one `open_for_writing` holding a `remove_file` of billing's `src/billing/services.py`, a second store from `open_for_reading` still finds its nodes |
 
 ## Out of scope (deferred)
 
@@ -91,6 +91,5 @@ Every connection is opened with:
 | Question | Blocks |
 |---|---|
 | Does `open_for_writing` create a missing `.workbench/` folder, or must it exist? `init` writes `.workbench/config.yml`, so it usually exists | ST18 when `storage.path` names a new folder |
-| Which `StoreError` does `begin_index` give on a store opened for reading? No variant fits; propose `Backend` or a new `ReadOnly` | ST17 |
 | Is the schema created in its own transaction when the file is created, or inside the first index's transaction? If inside, a failed first index leaves a file with no `meta`, and the next query gets `WrongFormat` instead of `NotIndexed` | ST18, [index-transaction](./index-transaction.md) |
 | A store whose schema exists but that no index has committed (no `indexed_at`): do reads give `NotIndexed` or empty answers? | ST18, decision on `status` |

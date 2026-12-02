@@ -21,7 +21,7 @@ pub fn match_http_calls(graph: &Graph, text: &CarriedText, route_paths: &[RouteP
 
 `Requests { method, path }` is graph-model's edge kind; `UnmatchedHttpCall` and `Candidates` are graph-model's records, with rules M1 to M3 ([analysis-records](../graph-model/analysis-records.md)).
 
-Calls recognised:
+Calls recognised. A client is recognised by its name, read through the file's `Import` nodes: an alias (`import httpx as h`), `from x import y` and a module attribute (`import urllib.request` then `urllib.request.urlopen`) all lead to the same path. The paths are `requests` (module functions and `requests.Session`), `httpx` (module functions, `httpx.Client` and `httpx.AsyncClient`), `aiohttp.ClientSession`, `urllib.request.urlopen`, and `TestClient` of `fastapi.testclient` or `starlette.testclient`. Any other name is not an HTTP client:
 
 | Client | Calls |
 |---|---|
@@ -36,8 +36,8 @@ Calls recognised:
 
 | Id | Rule | Enforced |
 |---|---|---|
-| HT1 | A call site is an HTTP call when its callee is one of the calls in the table: a module function reached through the file's imports, or a method on a receiver that is a client. A receiver is a client when its class, declared or inferred, is one of the client classes, or it is a name bound to a call of one of them, in the function, at module level or as a field, as python-parsing.md's `client = httpx.Client(...)` shows | Indexer |
-| HT2 | The method is the called method's name; for `request(...)` and `stream(...)`, the text of the first argument, when it has text; for `websockets.connect`, `Websocket`; for `Request(url, method=...)`, the text of `method`. A call whose method cannot be worked out is not an HTTP call | Indexer |
+| HT1 | A call site is an HTTP call when its callee is one of the calls in the table: a module function reached through the file's imports, or a method on a receiver that is a client. A receiver is a client when its class, declared or inferred, is one of the client classes, or it is a name bound once to a call of one of them, in the same scope or at module level, or as a field, as python-parsing.md's `client = httpx.Client(...)` shows; or it is a parameter of a pytest test that names a fixture, when the fixture's inferred return ([pytest-fixtures](./pytest-fixtures.md)) is one of the client classes. A name bound more than once is not followed | Indexer |
+| HT2 | The method is the called method's name; for `request(...)` and `stream(...)`, the text of the first argument, when it has text; for `websockets.connect`, `Websocket`; for `Request(url, method=...)`, the text of `method`; for `urlopen(url)` and `Request(url)` with no `method=`, `GET`, or `POST` when `data=` is given. A method is matched case-insensitively and written in uppercase, so `"post"` and `"POST"` are `POST`. A call whose method cannot be worked out is not an HTTP call | Indexer |
 | HT3 | The URL is the first positional argument or `url=`, or the second positional argument for `request(...)` and `stream(...)`. Its text comes from 2b, with one copy per caller for a call inside a helper ([FX3](./flow-text.md)) | Indexer |
 | HT4 | The path is the URL's text after the scheme and host: `http://billing:8000/v1/invoices` gives `/v1/invoices`, `/v1/invoices` stays. A leading unknown part is taken as the scheme and host. Every other unknown part is `{?}`. A URL with no text at all gives `{?}` | Indexer |
 | HT5 | A client created with a `base_url` adds the path part of its text in front, wherever the client was created: in the function, at module level, as a field, or in `__init__` from an argument of the call that created the caller's client object ([FX4](./flow-text.md)) | Indexer |
@@ -47,7 +47,7 @@ Calls recognised:
 | HT9 | A call made inside a helper is matched once for each copy 2b carried to a caller, and the edge or unmatched call starts at the copy's owner, at its call to the helper | Indexer |
 | HT10 | When exactly one route path matches, the call gives a `Requests` edge from the node the call is in (or the copy's owner) to the route, at the call's site, or at the copy's site for a carried copy ([FX3](./flow-text.md)), with data `method` and the call's `path`, provenance `TreeSitter` and `resolved_by: RouteMatch` | Indexer |
 | HT11 | When none or more than one match, the call gives an `UnmatchedHttpCall` with its method, path and the candidate routes ([M2](../graph-model/analysis-records.md)). A call whose path is `{?}` is still listed | Indexer |
-| HT12 | When a matched route path's binary belongs to another project than the caller, and the caller's binary or project declares no `http` link to a service that runs that binary, one `HttpCallWithoutLink` warning is raised, with the calling node as subject. Its message is `<caller qualified name> calls <METHOD> <full path>, served by binary <binary> of <project>, and <caller project> declares no http link to a service that runs it; add <links> to the links of <caller project>.`, where `<links>` lists `{service: <service>, stack: <stack>, via: http, binary: <binary>}` for each service that runs the binary, joined by `, ` | Indexer |
+| HT12 | When a matched route path's binary belongs to another project than the caller, and the caller's binary or project declares no `http` link to a service that runs that binary, one `HttpCallWithoutLink` warning is raised, with the calling node as subject. Its message is the `HttpCallWithoutLink` template of [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md#messages) | Indexer |
 | HT13 | A match never creates a `ConnectsTo` edge or any other link | Indexer |
 | HT14 | The host is the URL's text between the scheme and the first `:` or `/`, when that part is known text. A host made from an unknown part, as in `f"{os.environ['BILLING_URL']}/v1/..."` (an environment value has no text), is unknown. A client's `base_url` (HT5) gives the host the same way. A URL with no scheme (`/v1/invoices`) has no host | Indexer |
 | HT15 | When the host is known and `HostIndex::resolve(caller project, host)` gives `Services(s)`, only route paths served by binaries that the services in `s` run are candidates. `NoServices` and `Unknown` skip this step, and HT8's link and workspace steps apply as before. When no route path served by those binaries matches the call (HT6, HT7), the host step is dropped for that call and HT8's later steps apply as if the host were `Unknown`. Narrowing only picks among real matches; it never turns a matchable call into an unmatched one. The step never creates a link ([ADR 0025](../../adrs/0025-hosts-in-code-are-resolved-through-shared-networks.md)) | Indexer |
@@ -97,8 +97,20 @@ None.
 | `rule_ht1_aiohttp_session` | Unit | `aiohttp.ClientSession().get("/x")` bound once matches |
 | `rule_ht1_websockets_connect` | Unit | `websockets.connect("ws://h/ws")` matches a `Websocket` route `/ws` |
 | `rule_ht1_urllib_request` | Unit | `urllib.request.Request("http://h/x", method="PUT")` matches `PUT /x` |
+| `rule_ht1_import_alias` | Unit | `import httpx as h; h.get("/x")` matches `GET /x` |
+| `rule_ht1_from_import_name` | Unit | `from requests import get; get("/x")` matches `GET /x` |
+| `rule_ht1_unrelated_get_is_not_an_http_call` | Unit | `cache.get("/x")` with `cache` not a client gives no `Requests` edge and no unmatched call |
+| `rule_ht1_client_assigned_once_is_followed` | Unit | `c = httpx.AsyncClient(); await c.get("/x")` in one function matches `GET /x` |
+| `rule_ht1_module_level_client_is_followed` | Unit | `client = httpx.Client()` at module level and `client.post("/x")` in a function match `POST /x` |
+| `rule_ht1_client_rebound_is_not_followed` | Unit | `c = httpx.Client()` then `c = other()` then `c.get("/x")` gives no HTTP call |
+| `rule_ht1_fixture_client_is_followed` | Unit | A fixture returning `TestClient(app)` and `def test_x(client): client.get("/x")` matches `GET /x` of that app |
+| `rule_ht1_starlette_testclient` | Unit | `from starlette.testclient import TestClient; TestClient(app).get("/x")` is an HTTP call |
 | `rule_ht1_testclient_needs_an_app` | Unit | `TestClient(not_an_app).get("/x")` is not an HTTP call |
 | `rule_ht2_request_method_from_text` | Unit | `httpx.request("POST", "/x")` matches `POST /x` |
+| `rule_ht2_method_text_is_case_insensitive` | Unit | `httpx.request("post", "/x")` has `method == Post` and matches `POST /x` |
+| `rule_ht2_urlopen_defaults_to_get` | Unit | `urllib.request.urlopen("http://h/x")` matches `GET /x` |
+| `rule_ht2_urlopen_with_data_is_post` | Unit | `urlopen("http://h/x", data=b"")` matches `POST /x` |
+| `rule_ht2_request_without_method_defaults_to_get` | Unit | `urllib.request.Request("http://h/x")` matches `GET /x` |
 | `rule_ht4_host_is_dropped` | Unit | `"http://billing:8000/v1/invoices"` gives `/v1/invoices` |
 | `rule_ht4_leading_unknown_is_the_host` | Unit | `f"{URL}/v1/x"` with `URL` unknown gives `/v1/x` |
 | `rule_ht5_base_url_is_prefixed` | Unit | `httpx.Client(base_url="http://h/v1").get("/x")` gives `/v1/x` |
@@ -111,7 +123,7 @@ None.
 | `rule_ht10_requests_edge_data` | Unit | Data `method == Get`, `path == "/v1/invoices/1"`, `RouteMatch`, `TreeSitter` |
 | `rule_ht11_two_candidates_with_no_link_are_unmatched` | Unit | An `UnmatchedHttpCall` with both routes as candidates |
 | `rule_ht11_environment_url_is_unmatched` | Unit | With routes `GET /a` and `GET /b`, `httpx.get(os.environ["URL"])` gives an `UnmatchedHttpCall` with `method == Get`, `path == "{?}"` and candidates `[GET /a, GET /b]` |
-| `rule_ht12_cross_project_match_without_link_warns` | Unit | One `HttpCallWithoutLink` with the message above |
+| `rule_ht12_cross_project_match_without_link_warns` | Unit | One `HttpCallWithoutLink` whose message is the Acme text of `acme_http_call_without_link_message` in [warnings-and-checkouts](../graph-model/warnings-and-checkouts.md#success-criteria) (HT12) |
 | `rule_ht12_same_project_match_does_not_warn` | Unit | A test calling its own project's app raises nothing |
 | `rule_ht14_host_is_the_text_before_the_port` | Unit | `"http://api:8000/v1/x"` has host `api`; `"http://api/v1/x"` has host `api` |
 | `rule_ht14_unknown_part_makes_the_host_unknown` | Unit | `f"{os.environ['BILLING_URL']}/v1/x"` has no known host |
@@ -140,6 +152,4 @@ None.
 | Question | Blocks |
 |---|---|
 | `HttpCallWithoutLink` is raised once per matched call; is it raised once per caller and route, or per call site, when one function calls the same route twice? | HT12 counts |
-| How is a method's text turned into an `HttpMethod`: is `"post"` the same as `"POST"`? python-parsing.md says only "the first argument of `request(...)` when that is text" | HT2 |
 | Do `websocket_connect(path)` on a `TestClient` and `ws_connect(url)` on an `aiohttp.ClientSession` have method `Websocket`? python-parsing.md says only that `websockets.connect` is matched to `WEBSOCKET` routes | HT2 for those calls |
-| Which method do `urlopen(url)` and `Request(url)` with no `method=` have? python-parsing.md does not say | HT2 for those calls |

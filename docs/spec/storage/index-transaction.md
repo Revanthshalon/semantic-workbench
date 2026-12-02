@@ -62,7 +62,7 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 |---|---|---|
 | Another writer holds the write transaction | `StoreError::IndexRunning`, `an index is already running` ([X5](../ground-rules/one-index-at-a-time.md#rules)) | `n/a` |
 | `begin_index` on a store opened for reading | See [opening-the-store](./opening-the-store.md#open-questions) | `n/a` |
-| The commit is refused, such as by an edge that ends at a missing node ([ST12](./sqlite-schema.md#rules)) | `StoreError::Backend` | `n/a` |
+| The commit is refused, such as by an edge that ends at a missing node ([ST12](./sqlite-schema.md#rules)) | `StoreError::Backend`, `store failed: <message>` | `n/a` |
 
 ## Success criteria
 
@@ -70,7 +70,7 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 |---|---|---|
 | `second_begin_index_is_index_running` | Store | Owned by [one-index-at-a-time](../ground-rules/one-index-at-a-time.md#success-criteria): while one writer is held, a second `begin_index` gives `StoreError::IndexRunning` (X5) |
 | `failed_index_changes_nothing` | Store | Owned by [one-index-at-a-time](../ground-rules/one-index-at-a-time.md#success-criteria): a writer dropped without `commit` after `replace_file` leaves every read as it was (X5) |
-| `writes_are_unseen_until_commit` | Store | On the seeded `acme()`, a writer's `remove_file` of billing's `worker.py`: before `commit`, `nodes_of_file` still gives its nodes; after, none (ST29) |
+| `writes_are_unseen_until_commit` | Store | On the seeded `acme()`, a writer's `remove_file` of billing's `src/billing/services.py`: before `commit`, `nodes_of_file` still gives its nodes; after, none (ST29) |
 | `second_sqlite_store_on_the_same_file_is_index_running` | Unit | Two `SqliteStore`s from `open_for_writing` on one file: with a writer of the first held, `begin_index` on the second gives `IndexRunning` at once (X5, ST29) |
 | `writer_reads_its_own_writes` | Store | After `replace_file` with a call site from `process`, the same writer's `call_sites()` holds it, and `unresolved()` holds the file's references (ST30) |
 | `writer_graph_sees_uncommitted_stage_one_writes` | Store | Owned by [store-port](./store-port.md#success-criteria): a writer's `graph()` holds the writes the writer has made but not committed (ST30) |

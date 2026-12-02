@@ -1,0 +1,19 @@
+[project]
+name = "billing-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "kafka-python",
+    "pydantic",
+    "pydantic-settings",
+    "shared-api",
+    "sqlalchemy",
+]
+
+[tool.uv.sources]
+shared-api = { path = "../shared-api" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

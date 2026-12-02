@@ -43,9 +43,9 @@ None.
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| `.workbench/config.yml` does not exist | `ConfigError::Missing { path }`, naming the path | `1` |
-| `.workbench/config.yml` exists and cannot be read (permissions, not UTF-8) | `ConfigError::Unreadable { path, reason }` | `1` |
-| The file is empty, whitespace only or only comments | `ConfigError::Syntax(SyntaxError)` whose text contains `version` | `1` |
+| `.workbench/config.yml` does not exist | `ConfigError::Missing { path }`, `no configuration at "<path>": run "workbench init"` | `1` |
+| `.workbench/config.yml` exists and cannot be read (permissions, not UTF-8) | `ConfigError::Unreadable { path, reason }`, `cannot read "<path>": <reason>` | `1` |
+| The file is empty, whitespace only or only comments | `ConfigError::Syntax(SyntaxError)` whose message is `the file has no content: "version" is required`, with `line` and `column` `None` | `1` |
 | The file is not valid YAML or not of the format's shape | `ConfigError::Syntax(SyntaxError)` | `1` |
 | One rule or more is broken | `ConfigError::Invalid(Vec<ConfigProblem>)` | `1` |
 
@@ -54,12 +54,12 @@ None.
 | Test | Level | Asserts |
 |---|---|---|
 | `load_reads_the_file_under_dot_workbench` | Unit | A temporary folder holding the Acme configuration at `.workbench/config.yml` loads four projects |
-| `missing_file_is_an_error` | Unit | A temporary folder with an empty `.workbench/` gives `ConfigError::Missing` whose `path` is `<root>/.workbench/config.yml` |
-| `unreadable_file_is_an_error` | Unit | A `config.yml` holding bytes that are not UTF-8 gives `ConfigError::Unreadable` whose `path` is `<root>/.workbench/config.yml` |
+| `missing_file_is_an_error` | Unit | A temporary folder with an empty `.workbench/` gives `ConfigError::Missing` whose `path` is `<root>/.workbench/config.yml`, and whose text is `no configuration at "<root>/.workbench/config.yml": run "workbench init"` |
+| `unreadable_file_is_an_error` | Unit | A `config.yml` holding bytes that are not UTF-8 gives `ConfigError::Unreadable` whose `path` is `<root>/.workbench/config.yml`, and whose text starts `cannot read "<root>/.workbench/config.yml": ` |
 | `syntax_error_comes_back_as_syntax` | Unit | A file holding `projcts:` gives `ConfigError::Syntax` |
-| `empty_file_says_version_is_missing` | Unit | A `config.yml` holding `""` gives `ConfigError::Syntax` whose `to_string()` contains `version`, with `line` and `column` `None` |
-| `whitespace_only_file_says_version_is_missing` | Unit | A `config.yml` holding `"  \n\n"` gives `ConfigError::Syntax` whose `to_string()` contains `version` |
-| `comments_only_file_says_version_is_missing` | Unit | A `config.yml` holding `# nothing yet\n` gives `ConfigError::Syntax` whose `to_string()` contains `version` |
+| `empty_file_says_version_is_missing` | Unit | A `config.yml` holding `""` gives `ConfigError::Syntax` whose `to_string()` is `the file has no content: "version" is required`, with `line` and `column` `None` |
+| `whitespace_only_file_says_version_is_missing` | Unit | A `config.yml` holding `"  \n\n"` gives `ConfigError::Syntax` whose `to_string()` is `the file has no content: "version" is required` |
+| `comments_only_file_says_version_is_missing` | Unit | A `config.yml` holding `# nothing yet\n` gives `ConfigError::Syntax` whose `to_string()` is `the file has no content: "version" is required` |
 | `broken_rules_come_back_as_invalid` | Unit | A file with `version: 2` and no project gives `ConfigError::Invalid` with two problems, `Cf2` and `Cf3` |
 
 ## Out of scope (deferred)

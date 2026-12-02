@@ -112,7 +112,7 @@ gives one `RawProject`, `billing-api`, and every optional section absent.
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| Not valid YAML | `SyntaxError`, with the first line of serde-saphyr's message and the line and column of its `location()` | `1` |
+| Not valid YAML | `SyntaxError`, with the first line of serde-saphyr's message and the line and column of its `location()`. Its text is that `message` as it is | `1` |
 | An unknown field (CF1) | `SyntaxError` whose message contains `unknown field` and the field's name | `1` |
 | A key given twice (CF21) | `SyntaxError` | `1` |
 | An empty file, whitespace only, or only comments | Not reached: `load` gives `ConfigError::Syntax` whose text contains `version` ([loading](./loading.md)) | `1` |
@@ -131,6 +131,7 @@ gives one `RawProject`, `billing-api`, and every optional section absent.
 | `rule_cf21_duplicate_key_is_an_error` | Unit | `version: 1\nprojects: []\nprojects: []\n` gives a `SyntaxError` whose `message` starts with `error: line 3 column 1: duplicate mapping key: projects` and has no newline, with `line == Some(3)` and `column == Some(1)` (CF21) |
 | `syntax_error_carries_line_and_column` | Unit | `version: 1\nprojects: [\n` gives a `SyntaxError` with `line` and `column` set to the 1-based `location()` of serde-saphyr's error, and a `message` with no newline |
 | `missing_projects_reads_as_empty` | Unit | `version: 1` alone parses, with `projects` empty |
+| `syntax_error_text_is_its_message` | Unit | For `version: 1\nbogus: 1\n`, `SyntaxError.to_string()` equals its `message`, which starts `error: line 2 column 1: unknown field `bogus``, and the text holds no file path |
 
 ## Out of scope (deferred)
 
@@ -142,4 +143,3 @@ None.
 |---|---|
 | CF1 is reported by serde-saphyr through `deny_unknown_fields`, which stops at the first unknown field, while every rule `validate` checks is reported all at once. Should every unknown field be reported in one run? | raw-configuration |
 | Does a `SyntaxError` always carry a line and a column? An empty file has none, so both are `Option` here | raw-configuration |
-| The `Display` text of `SyntaxError`, beyond serde-saphyr's message: whether it adds the path of the file and the line and column | raw-configuration, manage-output |

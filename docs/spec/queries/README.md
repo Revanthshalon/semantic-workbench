@@ -81,7 +81,7 @@ The defaults and ranges of every option are owned here, by [budgets](./budgets.m
 | Which files changed (Q7) | Every answer, `status` included, carries the number of changed files, not their list. The usage guide says "how many files have changed"; capability Q7's "which files changed since" is met by the count. Decided by the drafter, following the usage guide |
 | Truncation totals | A use case with a `limit` sorts the whole result, keeps the first `limit`, and `truncated` says there are more than `limit` when it dropped any; it does not count the exact total. The store's reads have no order, so the cut is never made in the store ([QY2](./query-results.md#rules), [QY3](./query-results.md#rules)) |
 | Order | Store reads promise no order; every use case sorts. One location order and one order per list, in [QY3](./query-results.md#rules) |
-| `indexed_at` | ISO 8601 text in UTC, as the store's `StoreMeta` holds it. `freshness` converts it to nanoseconds since 1970 UTC for `check_file` |
+| `indexed_at` | ISO 8601 text in UTC, as the store's `StoreMeta` holds it. `freshness` reports it as it is. `check_file` does not use it: it uses each file record's own `indexed_at`, a number of nanoseconds since 1970 UTC |
 | A store file that does not exist | How `status` gets a store to read when `.workbench/graph.db` is missing is owned by [wiring](../command-line/wiring.md). The use cases only read the store they are given |
 
 ### Tech stack
@@ -139,5 +139,4 @@ Every test is a unit test beside the code ([GR3](../ground-rules/README.md#share
 
 | Question | Blocks |
 |---|---|
-| The exact text of the `truncated` notes that are not a `limit` (the walk's node budget, `explore`'s files left out, `file`'s lines left out) and of every `QueryError` message. No source gives one; the `limit` form is decided in [QY2](./query-results.md#rules) | Each feature's tests that assert such a message |
 | The orders of `explore`'s `flow` and `blast_radius`, of the contract sections, and of the lists inside `NodeDetails`. [QY3](./query-results.md#rules) settles every other list | QY3 for those lists |

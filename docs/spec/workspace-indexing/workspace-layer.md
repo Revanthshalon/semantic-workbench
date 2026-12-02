@@ -24,7 +24,7 @@ pub struct LayerInput<'a> {
     /// Each stack's files, in stack order ([stacks](./stacks.md)).
     pub stacks: &'a [StackInput],
     /// The text of each Dockerfile the use case looked for, by path from the workspace root.
-    /// `None` when it is missing or cannot be read.
+    /// `None` when it is missing or its bytes are not UTF-8.
     pub dockerfiles: &'a BTreeMap<RelPath, Option<String>>,
     /// Each binary's entry file that exists.
     pub entries: &'a [EntryFile],
@@ -80,7 +80,7 @@ pub fn build_workspace_layer(input: LayerInput<'_>) -> Result<WorkspaceLayer, La
 
 The 26 `Contains` edges: the workspace to the four projects (`Declared`), the three stacks (`Compose`, `Compose`, `Declared`) and the two networks (`Compose` for `acme-backbone`, `Declared` for `billing-api_default`); each project to its binaries (`Declared`) and entry files (`TreeSitter`, the reader of a `Source` child); `acme-infra` to `kafka` and `postgres`, and each other stack to its two services (`Compose`); `kafka` to the topic (`Declared`) (WY3).
 
-One warning: `StackNamedAfterFolder` about Stack `billing-api` ([WS6](./stacks.md#rules)). Four checkouts, one per project. Five file records with `GrammarUnavailable` ([WP5](./projects-and-binaries.md#rules)).
+One warning: `StackNamedAfterFolder` about Stack `billing-api`, with the message `stack "billing-api" takes its name from the folder of "../billing-api/docker-compose.yml", and a link of project "web-app" names it: add a name to that file or to the configuration` ([WS6](./stacks.md#rules)). Four checkouts, one per project. Five file records with `GrammarUnavailable` ([WP5](./projects-and-binaries.md#rules)).
 
 **Problems are gathered.** Inputs where ledger's `consumer` entry is missing and web-app's link names a service that does not exist give one `LayerError::Config` holding a `CF19` and a `CF18` problem (WY2).
 
@@ -91,6 +91,12 @@ One warning: `StackNamedAfterFolder` about Stack `billing-api` ([WS6](./stacks.m
 | A configuration rule that needs the files is broken | `LayerError::Config(Vec<ConfigProblem>)` | `n/a` |
 | A domain constructor refuses a value | `LayerError::Domain(DomainError)` | `n/a` |
 
+| Error | Text |
+|---|---|
+| `LayerError::Config(problems)` | each problem's text, `<field>: <message> (<rule id>)`, one per line, in the order the resolvers raised them (WY2), joined by `\n` |
+| `LayerError::Domain(error)` | the text of the `DomainError`, such as `rule A1: <message>` |
+
+Every warning message a resolver gives is a non-empty template of its owning feature, so `Warning::new` ([A1](../graph-model/warnings-and-checkouts.md#rules)) never refuses one.
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -100,7 +106,8 @@ One warning: `StackNamedAfterFolder` about Stack `billing-api` ([WS6](./stacks.m
 | `acme_layer_is_valid` | Unit | `Graph::validate` on the layer returns nothing |
 | `acme_layer_has_one_warning` | Unit | Exactly one warning, `StackNamedAfterFolder`, whose subject is Stack `billing-api` (`1611c6866d41bd23`) |
 | `rule_wy1_layer_is_stable` | Unit | Two builds from equal inputs give equal layers |
-| `rule_wy2_problems_are_gathered` | Unit | A missing entry and an unknown link service give one `LayerError::Config` with `Cf19` and `Cf18` |
+| `rule_wy2_problems_are_gathered` | Unit | A missing entry and an unknown link service give one `LayerError::Config` with `Cf19` and `Cf18`, whose text is exactly the two problem lines in resolver order joined by `\n`: the `CF18` line, then the `CF19` line |
+| `layer_error_text` | Unit | `LayerError::Config` of the problems `projects[3].links[0].service: no service named "redis" in any stack (CF18)` and `projects[2].binaries[1].entry: entry file "src/ledger/missing.py" does not exist in project "ledger-api" (CF19)` prints exactly those two lines, joined by `\n`, in the order the resolvers raised them |
 | `rule_wy3_contains_edges` | Unit | 26 `Contains` edges for Acme, with the provenances listed above |
 | `rule_wy4_warning_subject_is_a_node_id` | Unit | Without ledger's network entry, the `NetworkNameUnknown` subject is the id of the `Network` node `backbone` in scope `Stack(ledger)` |
 | `rule_wy5_checkouts_are_one_per_project` | Unit | Four checkouts; a project missing from `checkouts` has `head: None` |

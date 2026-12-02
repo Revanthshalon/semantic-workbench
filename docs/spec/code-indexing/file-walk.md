@@ -43,7 +43,7 @@ impl Files for DiskFiles { fn walk(&self, root: &Path, exclude: &[String]) -> Re
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| An invalid `exclude` pattern | `FilesError::Pattern { pattern, message }` | `1`, through `index` ([exit-codes](../ground-rules/exit-codes.md)) |
+| An invalid `exclude` pattern | `FilesError::Pattern { pattern, message }`, printed as `invalid exclude pattern "<pattern>": <message>` (the `FilesError` type is workspace-indexing's; this is the text `index` prints for it) | `1`, through `index` ([exit-codes](../ground-rules/exit-codes.md)) |
 
 ## Success criteria
 
@@ -54,6 +54,7 @@ impl Files for DiskFiles { fn walk(&self, root: &Path, exclude: &[String]) -> Re
 | `rule_pw3_invalid_exclude_pattern_is_an_error` | Unit | `FilesError::Pattern` naming `[a-` |
 | `rule_pw4_unclaimed_file_gets_no_record` | Unit | `README.md` beside `a.py` gives no node and no record; `a.py` gets both |
 | `rule_pw4_unclaimed_entry_keeps_its_file_node` | Unit | A binary entry `main.ts` keeps its `File` node and `GrammarUnavailable` record |
+| `rule_pw_invalid_pattern_text` | Unit | The pattern `[` gives `FilesError::Pattern` whose text starts `invalid exclude pattern "[": ` |
 
 The X4 tests (`gitignored_file_is_skipped`, `fixed_folders_are_skipped`, `nested_gitignore_is_honoured`, `x4_skips_fixed_folder_at_any_depth`, `x4_reads_gitignore_outside_a_git_repo`, `x4_ignores_global_gitignore`, `x4_ignores_git_info_exclude`, `x4_ignores_parent_gitignore`, `x4_ignores_dot_ignore`, `exclude_pattern_is_skipped`) are owned by [file-selection-and-failures](../ground-rules/file-selection-and-failures.md) and run against this walk.
 

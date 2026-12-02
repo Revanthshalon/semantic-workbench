@@ -82,11 +82,14 @@ pub struct Analysis {
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| `backend` other than `sqlite` | `ConfigProblem { rule: Cf13, field: "storage.backend", .. }`; for `memgraph`, the message says only `sqlite` is supported | `1` |
-| A Memgraph field | `ConfigProblem { rule: Cf13, field: "storage.<field>", .. }`, the message says only `sqlite` is supported | `1` |
-| `flow_rounds` above `100` | `ConfigProblem { rule: Cf13, field: "analysis.flow_rounds", .. }` | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). Every Memgraph refusal says that only `sqlite` is supported.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| `backend: memgraph` | `ConfigProblem { rule: Cf13, .. }` | `storage.backend`: `memgraph is not supported yet: only "sqlite" is supported` | `1` |
+| Another `backend` | `ConfigProblem { rule: Cf13, .. }` | `storage.backend`: `unknown backend "<name>": only "sqlite" is supported` | `1` |
+| A Memgraph field (`host`, `port`, `namespace`, `username`, `password_env`) | `ConfigProblem { rule: Cf13, .. }` | `storage.<field>`: `"<field>" is for memgraph: only "sqlite" is supported` | `1` |
+| `flow_rounds` outside `0` to `100` | `ConfigProblem { rule: Cf13, .. }` | `analysis.flow_rounds`: `must be a whole number from 0 to 100, not <n>` | `1` |
 
 ## Success criteria
 
@@ -101,6 +104,7 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_cf13_flow_rounds_above_100_is_refused` | Unit | `flow_rounds: 101` gives exactly one problem, `Cf13` at `analysis.flow_rounds` |
 | `flow_rounds_bounds_are_accepted` | Unit | `flow_rounds: 0` and `flow_rounds: 100` give no problem |
 | `absolute_storage_path_is_kept` | Unit | `path: /var/cache/acme/graph.db` gives `is_absolute` true |
+| `rule_cf13_message_text` | Unit | `backend: memgraph` prints `storage.backend: memgraph is not supported yet: only "sqlite" is supported (CF13)`; `backend: postgres` prints `storage.backend: unknown backend "postgres": only "sqlite" is supported (CF13)`; `host: localhost` prints `storage.host: "host" is for memgraph: only "sqlite" is supported (CF13)`; `flow_rounds: 101` prints `analysis.flow_rounds: must be a whole number from 0 to 100, not 101 (CF13)` |
 
 ## Out of scope (deferred)
 
@@ -114,5 +118,4 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 
 | Question | Blocks |
 |---|---|
-| The exact message of the Memgraph refusal. The source says only that it says only `sqlite` is supported | storage-and-analysis |
 | A negative or fractional `flow_rounds`, such as `-1` or `2.5`: a `SyntaxError` from the `u32` field, or a CF13 problem as "a whole number" suggests? | storage-and-analysis |

@@ -31,7 +31,7 @@ The types named under Errors and Success criteria, such as `Outcome`, `LocateErr
 
 **A wrong command line.** `workbench` with no command prints the help and exits `2`. `workbench index --no-such-flag` exits `2`. `workbench manual --mode nonsense` exits `2` (X3).
 
-**A mode that is not available.** In Release 1, `workbench manual --mode operational-support` and `--mode testing-support` exit `1`, with a message on standard error that the mode is not available yet (X3).
+**A mode that is not available.** In Release 1, `workbench manual --mode operational-support` and `--mode testing-support` exit `1`, with `mode "<mode>" is not available yet: use "developer-support"` on standard error (X3).
 
 **A failure.** A query on a workspace that was never indexed exits `1` and says to run `workbench index`. An invalid configuration exits `1` and lists every problem on standard error (X3).
 
@@ -40,11 +40,11 @@ The types named under Errors and Success criteria, such as `Outcome`, `LocateErr
 | Condition | Error or code | Exit code |
 |---|---|---|
 | Unknown flag, missing argument, no command, unknown mode | `Outcome::Usage(String)` | `2` |
-| No workspace found from the flag, `WORKBENCH_WORKSPACE` or the current folder | `LocateError`, `no workspace found`; the text names `--workspace` and `WORKBENCH_WORKSPACE` | `1` |
+| No workspace found from the flag, `WORKBENCH_WORKSPACE` or the current folder | `LocateError::NotFound`, `no workspace found: use "--workspace", set "WORKBENCH_WORKSPACE", or run inside a folder that holds ".workbench"` | `1` |
 | `--workspace` names a folder with no `.workbench/` | `LocateError::NotAWorkspace`, naming the folder | `1` |
 | Invalid configuration | `ConfigError::Invalid(Vec<ConfigProblem>)`, every problem listed on standard error | `1` |
-| `manual --mode operational-support` or `--mode testing-support` in Release 1 | A message that the mode is not available yet | `1` |
-| Query before the first index | `StoreError::NotIndexed`, message names `workbench index` | `1` |
+| `manual --mode operational-support` or `--mode testing-support` in Release 1 | `mode "<mode>" is not available yet: use "developer-support"` | `1` |
+| Query before the first index | `StoreError::NotIndexed`, `no graph yet: run "workbench index"` | `1` |
 | Store written by another format version | `StoreError::WrongFormat { found }`, `store was written by another version`, says to run `workbench index --force` | `1` |
 
 ## Success criteria
@@ -57,8 +57,8 @@ The types named under Errors and Success criteria, such as `Outcome`, `LocateErr
 | `unknown_mode_is_a_usage_error` | Binary | `manual` with a name that is not a mode exits `2` (X3) |
 | `operational_support_is_refused` | Binary | `manual --mode operational-support` exits `1`, with "not available yet" on standard error (X3) |
 | `invalid_configuration_exits_1_and_lists_every_problem` | Binary | Exit code `1`, and both problems on standard error (X3) |
-| `query_before_index_says_to_index` | Binary | Exit code `1`, and `workbench index` in the message (X3) |
-| `wrong_format_version_is_refused` | Store | With `format_version` set to a value other than the current `FORMAT_VERSION`, opening the store is refused with `StoreError::WrongFormat`, and the message says to run `workbench index --force` (X3) |
+| `query_before_index_says_to_index` | Binary | Exit code `1`, and standard error is `no graph yet: run "workbench index"` (X3) |
+| `wrong_format_version_is_refused` | Store | With `format_version` set to a value other than the current `FORMAT_VERSION`, opening the store is refused with `StoreError::WrongFormat`, whose message is `store was written by another version`; the command line adds `: run "workbench index --force"` ([wiring](../command-line/wiring.md), X3) |
 
 The workspace-location errors are proven by tests owned by [configuration: workspace-location](../configuration/workspace-location.md): `no_workspace_exits_1_and_names_the_flag`, `nothing_found_names_the_flag_and_the_variable` and `flag_without_dot_workbench_is_an_error`.
 

@@ -12,7 +12,7 @@ The graph changes only on `index` ([X1](../ground-rules/read-only-queries.md#rul
 ## Interface
 
 ```rust
-pub async fn freshness<S: GraphStore, F: Files>(
+pub fn freshness<S: GraphStore, F: Files>(
     store: &S, files: &F, roots: &ProjectRoots,
 ) -> Result<Freshness, QueryError>;
 ```

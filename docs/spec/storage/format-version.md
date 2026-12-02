@@ -41,7 +41,7 @@ pub const FORMAT_VERSION: u32 = 2;
 
 **The same version.** A store with `format_version` `2` is opened.
 
-**Another version.** A store whose `format_version` is `1`, written before `nodes` had `hosts` and `aliases`, is refused with `StoreError::WrongFormat { found: Some(1) }`. The command line prints that the store was written by another version, and to run `workbench index --force` ([wiring](../command-line/wiring.md)).
+**Another version.** A store whose `format_version` is any number but `2`, such as `1`, is refused with `StoreError::WrongFormat { found: Some(1) }`. The command line prints that the store was written by another version, and to run `workbench index --force` ([wiring](../command-line/wiring.md)).
 
 **No `meta`, or not SQLite.** A file with no `meta` table, or a text file at the store's path, is refused with `StoreError::WrongFormat { found: None }`.
 

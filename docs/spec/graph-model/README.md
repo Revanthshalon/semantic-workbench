@@ -76,7 +76,8 @@ Newtypes. Every value with a rule of its own is a newtype: a struct with one pri
 - **The narrowest inner type.** `NodeId` and `ReferenceId` hold `[u8; 8]`, and `ContentHash` holds `[u8; 32]`. The hex text exists only in `Display` and `parse`. `Line` and `evidence` hold a `NonZeroU32`, so 0 cannot be held.
 - **Read access, not conversion.** A text newtype offers `as_str(&self) -> &str` and `Display`. It does not implement `Deref<Target = str>`, because that would let every `&str` method treat a `RelPath` as plain text.
 - **Derives.** Every newtype derives `Debug`, `Clone`, `PartialEq`, `Eq` and `Hash`. A newtype with a fixed-size inner value also derives `Copy`: `NodeId`, `ReferenceId`, `ContentHash`, `Line`, `Column`, `Span`. `PartialOrd` and `Ord` are derived only where the order means something: `Line`, `Column`, `Span`, `RelPath`.
-- **Serde through the rule.** A newtype that is read with serde uses `#[serde(try_from = "String", into = "String")]`, so reading one runs `parse`.
+- **Serde through the rule.** A text newtype that is read with serde uses `#[serde(try_from = "String", into = "String")]`, so reading one runs `parse`.
+- **Serialize for results.** Every type that a query result or `--json` output holds derives `serde::Serialize`: `NodeId`, `ReferenceId`, `ContentHash`, `ProjectId`, `ComposeName`, `Name`, `QualifiedName`, `CommitId`, `RelPath`, `Line`, `Column`, `Span`, `Site`, `Template`, `Scope`, `Origin`, `Node`, `NodeKindName`, `Edge`, `EdgeKindName`, `Provenance`, `Resolution`, the data types of [node-data](./node-data.md), the shared enums, `FileRecord`, `ParseStatus`, `Root`, `RoutePath`, `InferredType`, `UnmatchedHttpCall`, `UnmatchedMessage`, `MessagePayload`, `Warning`, `WarningCode` and `ProjectCheckout`. The encoding is the one table in [json-output](../command-line/json-output.md#how-each-type-is-written), which follows `examples/acme-shop/SCHEMA.md`. A fieldless enum derives it with `#[serde(rename_all = "snake_case")]`, so a value is written as its `as_str`; `HttpMethod::WebSocket` is renamed `websocket`. A type whose JSON shape is not what the derive gives (`Scope`, `Origin`, `Span`, `Template`, `Root`, `Provenance`, `Node`, `Edge`) has a hand-written `Serialize` that writes that shape. Only `Serialize` is derived for these, except where the line above reads them. The test is `json_encoding_matches_reference_schema` in [graph-validation](./graph-validation.md#success-criteria).
 - **No rule, no newtype.** A doc string, a signature, a decorator, a branch name or a note is a plain `String`.
 
 Other types:
@@ -144,7 +145,7 @@ Each query works only if the model keeps certain rules.
 | One graph for the whole workspace | Why: A link between two projects is an ordinary edge, and one walk can cross projects |
 | Project, binary and service are three kinds | Why: Billing's `api` service listens for HTTP and `worker` does not, although both are built from one project and one Dockerfile |
 | A node is parsed or declared | Why: A service, a network or a topic has no file |
-| Data is part of the kind, for nodes and edges | Why: A flat set of optional fields allowed an async service and a protected Python method. One data type per kind and language multiplies with each language |
+| Data is part of the kind, for nodes and edges | Why: A flat set of optional fields allowed a service with `is_async` and a protected Python method. One data type per kind and language multiplies with each language |
 | Language on the `Project` node and the file record, not on code nodes | Why: A code node's language is always its file's. A copy could only disagree |
 | Framework relationships are three edge kinds of their own | Why: Each question about a route is one edge kind. `References` with a role could not link a route to its app |
 | A route's full path is a record, computed in stage 2 | Why: The prefixes sit in other files, so a change to one would rewrite route nodes elsewhere. Computing it at query time would stop `search` finding it |
@@ -192,7 +193,7 @@ Each query works only if the model keeps certain rules.
 |---|---|
 | `thiserror` | Derives `Display` and `Error` for `DomainError`. Already in `Cargo.toml` (`2.0.21`) |
 | `blake3` | Node ids, reference ids and content hashes. Already in `Cargo.toml` (`1.8.8`) |
-| `serde` with `derive` | Reads newtypes through their `parse`, with `#[serde(try_from = "String", into = "String")]`. Not yet in `Cargo.toml`; added when first needed ([GR20](../ground-rules/README.md#shared-decisions)) |
+| `serde` with `derive` | Reads newtypes through their `parse`, with `#[serde(try_from = "String", into = "String")]`, and serialises every type a query result holds. Not yet in `Cargo.toml`; added when first needed ([GR20](../ground-rules/README.md#shared-decisions)) |
 
 No other crate is used in `src/domain`.
 

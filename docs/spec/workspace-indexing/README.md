@@ -16,7 +16,7 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 |---|---|---|---|
 | [pyproject-manifest](./pyproject-manifest.md) | Reading `pyproject.toml` for uv and poetry: local paths and their scope, scripts, import names, `ManifestError` | WM1 to WM7 | none |
 | [local-dependencies](./local-dependencies.md) | Discovered and declared local dependencies merged into `DependsOn` edges; `DependencyPathNotAProject` | WD1 to WD5 | pyproject-manifest |
-| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC14 | none |
+| [compose-files](./compose-files.md) | Finding a project's compose files, reading and merging a stack's files: services, build contexts, commands, networks, entry spans | WC1 to WC15 | none |
 | [dockerfiles](./dockerfiles.md) | Reading a Dockerfile's stages, `FROM`, `ARG`, `ENV`, `ENTRYPOINT` and `CMD` | WF1 to WF6 | none |
 | [service-command-line](./service-command-line.md) | The command line a built service runs, by Docker's rules, its source, the program it names and its command words; `DockerfileUnreadable` | WE1 to WE10 | compose-files, dockerfiles, pyproject-manifest |
 | [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder`, `SharedStackUnused` | WS1 to WS8 | compose-files |
@@ -28,7 +28,7 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 | [link-network-check](./link-network-check.md) | Checking links against networks; `LinkWithoutSharedNetwork` | WK6 to WK8 | links, networks |
 | [project-checkouts](./project-checkouts.md) | The `Git` port and reading each project's branch and commit from `.git` | WG1 to WG6 | none |
 | [workspace-layer](./workspace-layer.md) | Building the whole layer from what the readers give, with no disk access; the Acme Shop layer | WY1 to WY7 | every feature above |
-| [index-workspace-layer](./index-workspace-layer.md) | The `Files` port, and `IndexWorkspace::run` from configuration to store for the workspace layer | WX1 to WX8 | workspace-layer, project-checkouts |
+| [index-workspace-layer](./index-workspace-layer.md) | The `Files` port, and `IndexWorkspace::run` from configuration to a writer it is given, for the workspace layer | WX1 to WX9 | workspace-layer, project-checkouts |
 
 ## Shared decisions
 
@@ -104,8 +104,8 @@ A compose file or Dockerfile path stored in a node's origin is a `RelPath` from 
 | Crate | Why |
 |---|---|
 | `toml` | Reading `pyproject.toml`. Added when first needed ([GR20](../ground-rules/README.md#shared-decisions)) |
-| The YAML crate the `configuration` module adds | Reading compose files with the same crate as `config.yml` |
-| `serde` with `derive` | Reading TOML and YAML into structs |
+| `saphyr` (`0.4`) | Reading compose files as `MarkedYaml`, which gives the span of every node. `config.yml` is read by `serde-saphyr` in `configuration` |
+| `serde` with `derive` | Reading TOML into structs |
 
 No other crate. The Dockerfile reader and `.git` reader are written by hand: each reads a handful of line forms.
 

@@ -18,7 +18,7 @@ pub struct DependencyList { pub dependencies: Vec<Dependency> }
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Dependency { pub from: ProjectId, pub to: ProjectId, pub scope: DependencyScope, pub provenance: Provenance }
 
-pub async fn deps<S: GraphStore, F: Files>(ctx: &QueryContext<S, F>) -> Result<Answer<DependencyList>, QueryError>;
+pub fn deps<S: GraphStore, F: Files>(ctx: &QueryContext<S, F>) -> Result<Answer<DependencyList>, QueryError>;
 ```
 
 `DependencyScope` and `Provenance` are graph-model's ([edge-kinds](../graph-model/edge-kinds.md), [provenance-and-resolution](../graph-model/provenance-and-resolution.md)). At most one `DependsOn` edge joins two projects ([E7](../graph-model/graph-validation.md#rules)). `deps` reads them through the port as a walk does: from the `Workspace` node, `cf04ba99fe901113` on Acme Shop, it follows `Contains` out to each `Project` node, then asks `edges(projects, Out, [DependsOn])` ([reading-edges](../storage/reading-edges.md)).
@@ -27,7 +27,7 @@ pub async fn deps<S: GraphStore, F: Files>(ctx: &QueryContext<S, F>) -> Result<A
 
 | Id | Rule | Enforced |
 |---|---|---|
-| QY51 | `deps` lists every `DependsOn` edge, and no other kind, as a dependency with its two projects, its scope and its provenance. `ConnectsTo`, `Publishes` and `Subscribes` are never listed | Command |
+| QY51 | `deps` lists every `DependsOn` edge, and no other kind, as a dependency with its two projects, its scope and its provenance, ordered by the `from` project id and then the `to` project id ([QY3](./query-results.md#rules)). `ConnectsTo`, `Publishes` and `Subscribes` are never listed | Command |
 
 ## Behaviour
 
@@ -51,6 +51,7 @@ The layout is `command-line`'s; the values are `Dependency { from: billing-api, 
 | Test | Level | Asserts |
 |---|---|---|
 | `deps_lists_both_dependencies_on_shared_api` | Unit | `billing-api -> shared-api` and `ledger-api -> shared-api`, each `Build` and `Manifest` (QY51) |
+| `deps_are_ordered_by_from_then_to` | Unit | The two dependencies come in the order `billing-api -> shared-api`, `ledger-api -> shared-api`, whatever order the store returns the edges in (QY3) |
 | `deps_leaves_runtime_links_out` | Unit | No `ConnectsTo`, `Publishes` or `Subscribes` (QY51) |
 
 ## Out of scope (deferred)
@@ -61,5 +62,4 @@ None.
 
 | Question | Blocks |
 |---|---|
-| The order of dependencies | QY3 for `deps` |
 | Where the manifest's file name (`pyproject.toml`), shown in the usage guide, comes from: `Provenance::Manifest` holds none | `Dependency`'s fields |

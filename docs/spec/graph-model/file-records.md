@@ -23,10 +23,13 @@ A file record exists for each source file the indexer has read. It decides wheth
 
 ```rust
 // record/file.rs. No rule of its own: public fields.
+#[derive(serde::Serialize)]
 pub struct FileRecord {
     pub project: ProjectId, pub path: RelPath, pub content_hash: ContentHash,
     pub size: u64, pub mtime: i64, pub language: Language, pub status: ParseStatus,   // mtime in nanoseconds since 1970 UTC
 }
+#[derive(serde::Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum ParseStatus { Parsed, Failed { message: String }, GrammarUnavailable }
 ```
 

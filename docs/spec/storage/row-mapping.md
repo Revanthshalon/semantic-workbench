@@ -47,6 +47,7 @@ Each column is the field of the same name. The node data of a kind fills its own
 | `site_path`, `site_line`, `site_column` | edges with a site | `site()` |
 | `provenance`, `note` | every edge; `note` only for `declared` | `provenance()`. `Provenance::Declared { note }` |
 | `resolved_by` | edges made by resolution | `resolved_by()` |
+| `stage` | every edge | The writer operation, not the edge: see ST44 |
 | `import_specifier`, `import_alias`, `import_type_only` | `imports` | `EdgeKind::Imports { specifier, alias, type_only }` |
 | `dependency_scope` | `depends_on` | `EdgeKind::DependsOn { scope }` |
 | `protocol` | `connects_to` | `EdgeKind::ConnectsTo { protocol }` |
@@ -55,11 +56,18 @@ Each column is the field of the same name. The node data of a kind fills its own
 | `message_name` | `sends` | `EdgeKind::Sends { name }` |
 | `invoke_words` | `invokes` | `EdgeKind::Invokes { words }` |
 
-The edge's `id` column is the store's own row number. It is not part of the domain edge.
+The edge's `id` column is the store's own row number, and its `stage` is set by the operation that writes it. Neither is part of the domain edge.
+
+| Writer operation | `stage` of the edges it writes |
+|---|---|
+| `rebuild_workspace_layer` | `workspace` |
+| `replace_file` | `1`, except an edge that arrives with a stage 2a `resolved_by` (see ST47) |
+| `resolve` | `2a` |
+| `replace_analysis` | `2b` for `flow_edges`, `2d` for `requests`, `2f` for `messages` and `invokes` |
 
 ### `unresolved_refs`
 
-`id`, `from_node`, `name`, `kind`, the three site columns and `flow_resolved`, and the kind's data in the columns of the same name as on `edges`: `import_specifier`, `import_alias`, `import_type_only` for `imports`; `mount_prefix`, `mount_tags` for `mounts`; `request_method`, `request_path` for `requests`; `message_name` for `sends`. A reference of any other code kind fills none of them.
+`id`, `from_node`, `name`, `kind`, the three site columns, `resolved` and `flow_resolved`, and the kind's data in the columns of the same name as on `edges`: `import_specifier`, `import_alias`, `import_type_only` for `imports`; `mount_prefix`, `mount_tags` for `mounts`; `request_method`, `request_path` for `requests`; `message_name` for `sends`. A reference of any other code kind fills none of them.
 
 ### The other tables
 
@@ -84,6 +92,8 @@ The edge's `id` column is the store's own row number. It is not part of the doma
 |---|---|---|
 | ST22 | A row is read by its kind first: `kind` is read into a `NodeKindName` or `EdgeKindName`, then the variant is built with its data from that kind's columns only. `framework` `none` is `Framework::NoFramework`; `app` is read only into `Framework::Fastapi`; `note` is read only into `Provenance::Declared`; a `NULL` `commit_id` is no `Head` | Indexer |
 | ST23 | Every value read back is built through its constructor or `restore`: nodes with `Node::restore` ([building-nodes](../graph-model/building-nodes.md)), `Edge::restore`, `UnresolvedReference::restore`, `Warning::new`, `CallSite::new`, `Candidates::new`, and the `parse` of each newtype. A row that does not build is an error, never skipped | Indexer |
+| ST44 | The store sets the `stage` of an edge from the writer operation that writes it, as the table above says. The caller does not supply it, and no read returns it | Indexer |
+| ST47 | `replace_file` gives an edge `stage` `1` when its `resolved_by` is `None`, and `stage` `2a` when it is a stage 2a resolution, any `resolved_by` but `Flow`, `RouteMatch`, `MessageMatch` and `CommandMatch`. A parse never makes such an edge: only seeding a store from a `Graph` does ([memory-store](./memory-store.md)) | Indexer |
 | ST24 | A value written and read back is equal to the value written, for every node with its data, edge, file record, reference, call site, binding, return, stage 2 record, warning and checkout | Indexer |
 
 ## Behaviour
@@ -120,6 +130,8 @@ The edge's `id` column is the store's own row number. It is not part of the doma
 | `service_hosts_round_trip` | Store | A `Service` with `hosts` `["billing_api"]` reads back with the same list, and one with no hosts reads back with `[]` (ST24) |
 | `service_aliases_round_trip` | Store | A `Service` with `aliases` `{"acme-backbone": ["billing"]}` reads back with the same map, and one with no aliases reads back with `{}` (ST24) |
 | `failed_status_round_trips` | Store | A record with `ParseStatus::Failed { message: "unexpected indent" }` reads back equal (ST24) |
+| `replace_file_stamps_a_resolved_edge_2a` | Unit | On SQLite, `replace_file` of a `ParsedFile` holding one edge with `resolved_by` `Import` and one with none: the first reads `stage` `2a`, the second `1` (ST47) |
+| `edge_stage_follows_the_writer_operation` | Unit | On SQLite, `rebuild_workspace_layer` of `acme_workspace_layer()` gives 54 edges with `stage` `workspace`; `replace_file` of `worker.py` gives its edges `stage` `1`; `resolve` of a reference gives its edge `2a`; `replace_analysis` gives `acme()`'s `Flow` edge `2b`, its two `Requests` edges `2d`, and its `Sends`, `Receives` and `Invokes` edges `2f`; read by `SELECT stage, count(*) FROM edges GROUP BY stage` (ST44) |
 | `bad_row_is_an_error` | Unit | A `nodes` row written by SQL with `qualified_name` `a..b` makes `node` give `StoreError::Domain` (ST23) |
 
 ## Out of scope (deferred)

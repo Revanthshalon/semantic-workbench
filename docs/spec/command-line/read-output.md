@@ -35,13 +35,13 @@ pub fn footer(freshness: &Freshness, truncated: Option<&str>) -> String;
 | Id | Rule | Enforced |
 |---|---|---|
 | CL10 | Every read renderer ends its text with `footer`. The footer says when the graph was indexed. When `changed_files` or `new_files` is above `0` it gives the counts and names `workbench index`. When `truncated` is `Some`, it prints that text | Command |
-| CL11 | A location is printed as `<scope>:<qualified name>`, two spaces, then `<path>:<line>`, such as `shared-api:shared_api.models.Invoice  src/shared_api/models.py:3` | Command |
+| CL11 | A location is printed as `<scope>:<qualified name>`, two spaces, then `<path>:<line>`, such as `shared-api:shared_api.models.Invoice  src/shared_api/models.py:4` | Command |
 | CL12 | Source is printed one line of the file per line, each with its line number in front, numbered from the block's `start_line` | Command |
 | CL13 | A source block whose state is `ChangedSinceIndex` has a heading that says the file changed since the last index. A block whose state is `Missing` says the file is missing and prints no lines | Command |
 | CL14 | A result with nothing in it prints a line holding `No matches`, never an empty string. The footer still follows | Command |
 | CL15 | Paths, names and source lines are printed as they are, with spaces and non-ASCII letters unchanged and nothing escaped | Command |
 | CL16 | `deps` prints one line per dependency: the source project padded to the longest source project id, ` -> `, the target project, then the scope and the provenance in aligned columns, as in `billing-api -> shared-api    build   manifest (pyproject.toml)` | Command |
-| CL17 | `impact` prints a heading for each project of `by_project`, and under it each entry with the chain of edges that led to it; each step shows its edge kind, its provenance and its `resolved_by`. A type-only step and a step that crosses a topic or queue are labelled. When `api_contract` or `event_contract` is `Some`, an **API contract** or **event contract** section follows | Command |
+| CL17 | `impact` prints a heading for each group of `by_scope`, in its order: `project <id>`, `stack <name>` or `workspace`, and under it each entry with the chain of edges that led to it; each step shows its edge kind, its provenance and its `resolved_by`. A type-only step and a step that crosses a topic or queue are labelled. When `api_contract` or `event_contract` is `Some`, an **API contract** or **event contract** section follows | Command |
 | CL18 | `impact --tests` prints one pytest node id per line, such as `tests/test_api.py::test_get_invoice`, in the order of the `TestList` | Command |
 | CL19 | `explore` prints three parts in this order: **Source**, grouped by project and file; **Call flow**; **Blast radius**, as locations without source | Command |
 | CL44 | When standard output is not a terminal (`Env.stdout_is_terminal == false`, set by [wiring](./wiring.md)), the text of every command, read or manage, holds no ANSI escape sequence | Command |
@@ -51,7 +51,7 @@ pub fn footer(freshness: &Freshness, truncated: Option<&str>) -> String;
 **`query`.** `workbench query Invoice --kind class` on Acme Shop prints one location line, then the footer (CL11, CL10):
 
 ```
-shared-api:shared_api.models.Invoice  src/shared_api/models.py:3
+shared-api:shared_api.models.Invoice  src/shared_api/models.py:4
 ```
 
 **`node`.** `workbench node shared-api:shared_api.models.Invoice` prints the node's kind, scope, origin and details, its source with line numbers (CL12), its direct callers and callees as location lines, and the details of its kind from [queries/node-view](../queries/node-view.md): `reached by` for a code node; `inferred` for a parameter, function, field or variable; a route's full paths, such as `GET /v1/invoices/{invoice_id}`, with a computed part shown as `{?}` and that path marked incomplete. `--no-source` leaves the source out.
@@ -60,7 +60,7 @@ shared-api:shared_api.models.Invoice  src/shared_api/models.py:3
 
 **`callers` and `callees`.** `workbench callers shared-api:shared_api.models.Invoice` prints one entry per call: the caller's location, the file and line of the call, and how it was resolved, such as `flow` for a call carried from callers.
 
-**`impact`.** `workbench impact shared-api:shared_api.models.Invoice` prints headings for `shared-api`, `billing-api`, `ledger-api` and `web-app`. Under `ledger-api`, Binary `consumer` is reached through `Imports`, `EntryPoint`, `Publishes`, `Subscribes`, each step with its provenance, such as `tree_sitter` for `Imports` and `declared` for `Publishes`. An API contract section names `GET /v1/invoices/{invoice_id}` and its callers; an event contract section names `kafka/invoice.created`, sent by `send_invoice` and handled by `run_consume` (CL17).
+**`impact`.** `workbench impact shared-api:shared_api.models.Invoice` prints headings `project billing-api`, `project ledger-api`, `project shared-api`, `project web-app`, in that order, then headings for the stack scopes that hold entries. Under `ledger-api`, Binary `consumer` is reached through `Imports`, `EntryPoint`, `Publishes`, `Subscribes`, each step with its provenance, such as `tree_sitter` for `Imports` and `declared` for `Publishes`. An API contract section names `GET /v1/invoices/{invoice_id}` and its callers; an event contract section names `kafka/invoice.created`, sent by `send_invoice` and handled by `run_consume` (CL17).
 
 **`impact --tests`.** `workbench impact billing-api:billing.routes.invoices.get_invoice --tests` prints (CL18):
 
@@ -97,14 +97,14 @@ None. A renderer cannot fail; errors are mapped in [wiring](./wiring.md).
 | `footer_names_new_files_and_says_to_index` | Unit | With `new_files == 2` and `changed_files == 0`: the footer holds `2` and `workbench index` (CL10) |
 | `footer_shows_what_was_left_out` | Unit | With `truncated == Some("12 more callers")`: the footer holds `12 more callers` (CL10) |
 | `every_read_renderer_ends_with_the_footer` | Unit | For each renderer, the text ends with `footer(...)` of its answer (CL10) |
-| `location_line_has_scope_name_path_and_line` | Unit | `shared-api:shared_api.models.Invoice  src/shared_api/models.py:3` (CL11) |
+| `location_line_has_scope_name_path_and_line` | Unit | `shared-api:shared_api.models.Invoice  src/shared_api/models.py:4` (CL11) |
 | `source_lines_are_numbered_from_the_span` | Unit | A block with `start_line == 3`: the first printed line starts with `3` (CL12) |
 | `changed_source_block_is_marked` | Unit | A `ChangedSinceIndex` block's heading says the file changed since the last index (CL13) |
 | `missing_source_block_is_marked` | Unit | A `Missing` block says the file is missing, and has no numbered lines (CL13) |
 | `empty_result_says_so` | Unit | An empty `SearchResult`: the text holds `No matches` (CL14) |
 | `path_with_spaces_and_accents_is_printed_as_is` | Unit | `src/billing/my worker é.py` appears unchanged (CL15) |
 | `deps_line_matches_the_usage_guide` | Unit | The two Acme lines, byte for byte as in Behaviour (CL16) |
-| `impact_is_grouped_by_project_with_provenance` | Unit | A heading per project; each step shows its kind, provenance and `resolved_by` (CL17) |
+| `impact_is_grouped_by_scope_with_provenance` | Unit | A heading per scope, `project billing-api`, `stack billing-api`, `workspace`, in the order of `by_scope`; each step shows its kind, provenance and `resolved_by` (CL17) |
 | `impact_labels_type_only_and_topic_steps` | Unit | A type-only step and a topic-crossing step each carry their label (CL17) |
 | `impact_shows_its_contracts` | Unit | With both contracts `Some`: an API contract section and an event contract section (CL17) |
 | `tests_prints_one_pytest_id_per_line` | Unit | `tests/test_api.py::test_get_invoice` on its own line (CL18) |

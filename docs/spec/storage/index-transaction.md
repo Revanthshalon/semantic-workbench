@@ -12,21 +12,22 @@ Depends on: [store-port](./store-port.md), [memory-store](./memory-store.md), [o
 ## Interface
 
 ```rust
-async fn begin_index(&self, force: bool) -> Result<Self::Writer, StoreError>;   // GraphStore
-async fn commit(self) -> Result<(), StoreError>;                                // IndexWriter
+fn begin_index(&self, force: bool) -> Result<Self::Writer, StoreError>;   // GraphStore
+fn commit(self) -> Result<(), StoreError>;                                // IndexWriter
+fn graph(&mut self) -> Result<Graph, StoreError>;                         // IndexWriter
 ```
 
 ```rust
 // src/adapters/driven/store/sqlite/write.rs
-/// The writer of one index on SQLite: one connection holding one write transaction.
+/// The writer of one index on SQLite: one `rusqlite` connection holding one write transaction.
 #[derive(Debug)]
-pub struct SqliteWriter { /* the transaction */ }
+pub struct SqliteWriter { /* the connection, with its open transaction */ }
 impl IndexWriter for SqliteWriter { /* ... */ }
 ```
 
 | Step | What happens |
 |---|---|
-| `begin_index(false)` | Opens the write transaction, or returns `StoreError::IndexRunning` at once when another writer holds one. Writes `indexed_at`, the time the index starts, into `meta` |
+| `begin_index(false)` | Opens its own connection and runs `BEGIN IMMEDIATE`. When another writer holds the write lock, SQLite answers `SQLITE_BUSY` at once, because the busy timeout is `0` ([opening-the-store](./opening-the-store.md)), and that is `StoreError::IndexRunning`. Writes `indexed_at`, the time the index starts, into `meta` |
 | `begin_index(true)` | As above, then drops every table, trigger and index, and creates the schema of format `2` again, inside the same transaction, on a store of any format version |
 | the writes | `replace_file`, `remove_file`, `resolve`, `rebuild_workspace_layer`, `replace_analysis`, each in the transaction |
 | `commit` | Writes `workbench_version`, then commits. Every reader opened afterwards sees the new graph |
@@ -37,7 +38,7 @@ impl IndexWriter for SqliteWriter { /* ... */ }
 | Id | Rule | Enforced |
 |---|---|---|
 | ST29 | Every write of one index goes through the one writer `begin_index` returned, in one write transaction that `commit` ends. `GraphStore`'s reads see none of it until `commit` | Indexer |
-| ST30 | A writer's own reads, `unresolved` and `call_sites`, see every write the writer has made so far | Indexer |
+| ST30 | A writer's own reads, `unresolved`, `call_sites` and `graph`, see every write the writer has made so far. `graph` returns every node, edge, reference not marked resolved and record in the transaction | Indexer |
 | ST31 | `begin_index(true)` drops every table and creates the schema of format `2` again, inside the index's transaction, whatever the store's format version was. A store rebuilt this way holds only what the index then writes | Indexer |
 | ST32 | `meta`'s `indexed_at` is the time the index started, written by `begin_index`; `workbench_version` is the version of the `workbench` that commits. Both are committed with the index, or rolled back with it | Indexer |
 
@@ -51,9 +52,9 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 
 **A failed index.** The indexer returns an error and drops the writer. Every read gives what it gave before the index, and `indexed_at` is unchanged (X5, ST32).
 
-**Stage 2 reads stage 1.** After `replace_file` of billing's `worker.py`, the same writer's `call_sites()` holds the call sites of the new parse (ST30).
+**Stage 2 reads stage 1.** After `replace_file` of billing's `worker.py`, the same writer's `call_sites()` holds the call sites of the new parse, and `graph()` holds its nodes and edges (ST30).
 
-**`--force`.** `begin_index(true)` on the indexed Acme Shop empties the store inside the transaction, so a reader still sees the old graph until `commit`, and after `commit` sees only what the forced index wrote (ST31). On a store of format `1`, it gives a store of format `2` ([format-version](./format-version.md)).
+**`--force`.** `begin_index(true)` on the indexed Acme Shop empties the store inside the transaction, so a reader still sees the old graph until `commit`, and after `commit` sees only what the forced index wrote (ST31). On a store of another format version, it gives a store of format `2` ([format-version](./format-version.md)).
 
 ## Errors
 
@@ -72,6 +73,7 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 | `writes_are_unseen_until_commit` | Store | On the seeded `acme()`, a writer's `remove_file` of billing's `worker.py`: before `commit`, `nodes_of_file` still gives its nodes; after, none (ST29) |
 | `second_sqlite_store_on_the_same_file_is_index_running` | Unit | Two `SqliteStore`s from `open_for_writing` on one file: with a writer of the first held, `begin_index` on the second gives `IndexRunning` at once (X5, ST29) |
 | `writer_reads_its_own_writes` | Store | After `replace_file` with a call site from `process`, the same writer's `call_sites()` holds it, and `unresolved()` holds the file's references (ST30) |
+| `writer_graph_sees_uncommitted_stage_one_writes` | Store | Owned by [store-port](./store-port.md#success-criteria): a writer's `graph()` holds the writes the writer has made but not committed (ST30) |
 | `force_empties_the_store` | Store | On the seeded `acme()`, `begin_index(true)` then `commit` with no writes gives zero counts (ST31) |
 | `force_is_unseen_until_commit` | Store | With `begin_index(true)` held, `counts()` still gives the counts of `acme()` (ST29, ST31) |
 | `indexed_at_is_written_by_the_index` | Store | On a new store, after `begin_index(false)` and `commit`, `meta().indexed_at` is `Some`; after a second index dropped without `commit`, it is unchanged (ST32) |
@@ -90,5 +92,4 @@ The rule that one index runs at a time, and that a failed index changes nothing,
 |---|---|
 | Who supplies the time written to `indexed_at`: the store's clock in `begin_index`, or the caller, such as a `begin_index(force, started_at)` parameter, so tests are deterministic? | ST32, the port signature |
 | Is `indexed_at` written by `begin_index` or by `commit`? storage-model.md says it is "when the last index started reading files", which may be later than `begin_index` if the workspace layer is read first | ST32 |
-| How SQLite tells a second writer to stop at once: `BEGIN IMMEDIATE` with a busy timeout of `0`, mapped to `IndexRunning`. Is a short busy timeout wanted, so a reader's checkpoint does not look like a running index? | ST29, `second_sqlite_store_on_the_same_file_is_index_running` |
 | Can SQLite drop and create the FTS5 table inside the index's transaction while readers hold WAL snapshots? If not, `--force` needs another way, such as writing a new file and renaming it at commit | ST31 |

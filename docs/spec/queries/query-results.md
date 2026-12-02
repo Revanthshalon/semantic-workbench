@@ -48,6 +48,9 @@ pub enum QueryError {
 }
 
 impl Location { pub fn of(node: &Node) -> Location; }
+
+/// The canonical order of nodes ([QY3](#rules)). Compares nodes, not locations, because a location has no column.
+pub fn location_order(a: &Node, b: &Node) -> std::cmp::Ordering;
 ```
 
 | Field | Meaning |
@@ -82,17 +85,34 @@ The result types, each defined by the feature that returns it:
 | Id | Rule | Enforced |
 |---|---|---|
 | QY1 | Every answer carries its freshness: when the graph was indexed, how many recorded files have changed since, and how many files on disk are new | Type |
-| QY2 | Every answer has a budget. `truncated` is `None` when the answer is complete. When a budget cut it short, `truncated` says so and says what was left out. A use case with a `limit` asks the store for `limit + 1` items; when more than `limit` come back it keeps the first `limit` and `truncated` is `more than <limit> <items>`, such as `more than 20 callers`. It does not count the exact total | Command |
-| QY3 | Results are ordered, so the same question on the same graph and the same files gives an equal answer | Command |
+| QY2 | Every answer has a budget. `truncated` is `None` when the answer is complete. When a budget cut it short, `truncated` says so and says what was left out. A use case with a `limit` finishes its walk and sorts the whole result ([QY3](#rules)), then keeps the first `limit`; when it dropped any, `truncated` is `more than <limit> <items>`, such as `more than 20 callers`. It does not count the exact total. A use case does not ask the store for `limit + 1` rows: the store's reads have no order, so a cut made there would keep arbitrary rows. `search` asks the store for every match, so that it can rank before it cuts ([QY21](./search.md#rules)) | Command |
+| QY3 | Results are ordered, so the same question on the same graph and the same files gives an equal answer. No store read promises an order; every use case sorts what it got, and every `limit` cuts after the sort. The **location order** compares two nodes by: their scope (nodes in `Project` scopes first, by project id; then nodes in `Stack` scopes by stack name; then nodes in the `Workspace` scope last, the same order as the groups of `impact`, [QY37](./impact.md#rules)); then their path, a node with no path before every node with one; then the start line and the start column of the span; then the kind name, as its snake-case storage text in byte order; then the qualified name in byte order; then the node id as its 16 hex characters. The orders of the lists are in the table below. Every list of nodes or locations that the table does not order otherwise is in location order. The edges of `explore`'s `flow` are sorted by the location order of the source node, then that of the target node, then the edge kind's snake-case name | Command |
 | QY4 | A question that matches nothing gives an empty result that says so, not an error. Only naming a node that does not exist is an error ([QY9](./node-ref.md#rules)) | Command |
 | QY5 | Every query except `status` first reads `store.meta()`. When its `indexed_at` is `None`, the query returns `QueryError::Store(StoreError::NotIndexed)` and reads nothing else. This holds for every store, `MemoryStore` included. `status` instead returns an `Answer` whose `indexed_at` is `None` ([QY53](./status.md#rules)) | Command |
 | QY6 | A use case prints nothing and does not know who called it. The command line and the UTCP manual reach the same use cases, so neither can answer differently | Review |
 
+The order of each list, whichever feature returns it. A "node" below is ordered by the location order; a use case that holds `Location`s sorts the nodes before it builds them.
+
+| List | Order |
+|---|---|
+| `reached` of a walk, `calls` of `callers` and `callees`, `reached` of `neighbors` | Depth, then the location order of the node reached ([walk](./walk.md)) |
+| `by_scope` of `impact` | Project scopes by project id, then Stack scopes by stack name, then the Workspace scope. The entries of one scope: the location order of the node ([impact](./impact.md)) |
+| `tests` of `impact` and `tests_to_run` | Test id ([QY40](./tests-to-run.md#rules)) |
+| `matches` of `search` | Rank, then the location order ([QY21](./search.md#rules)) |
+| `files` of `files`; `failed_files` of `status` | Project id, then path |
+| `dependencies` of `deps` | `from` project id, then `to` project id |
+| `warnings` of `status` | The location order of the subject node, a warning with no subject first; then the warning code's snake-case text |
+| `checkouts` of `status` | Project id |
+| `nodes` of a `FileView`; the locations of `Ambiguous` | The location order |
+| `flow` of `explore` | The edge's source node in location order, then its target node, then the edge kind name ([explore](./explore.md)) |
+| `blast_radius` of `explore`; the lists of nodes and locations in the contract sections of `impact` and in every `NodeDetails` | The location order of the node. A `Root` is ordered by the location order of its node |
+| Other lists inside the contract sections and `NodeDetails` | `paths`: full path text, then method. `tests`: test id ([QY40](./tests-to-run.md#rules)). `options`: byte order. `http_calls`: the call's site, by path, line and column. `senders` and `handlers`: the location order of the sending or handling node |
+
 ## Behaviour
 
-**A complete answer.** `search` for `Invoice` on Acme Shop returns `Answer { result: SearchResult { matches: [Class Invoice] }, freshness: Freshness { indexed_at: Some(..), changed_files: 0, new_files: 0 }, truncated: None }` (QY1, QY2).
+**A complete answer.** `search` for `Invoice` with kind `Class` on Acme Shop returns `Answer { result: SearchResult { matches: [Class Invoice, InvoiceRow, InvoiceIn, InvoiceRepo] }, freshness: Freshness { indexed_at: Some(..), changed_files: 0, new_files: 0 }, truncated: None }` (QY1, QY2).
 
-**A cut answer.** `callers` with `limit 1` on a node with two callers asks for two, returns one call, and `truncated` is `more than 1 callers` (QY2). The plural is fixed, not adjusted to the number.
+**A cut answer.** `callers` of `billing.services.process` with `limit 1` finds its callers `relay_once` and `test_process`, sorts them, returns `relay_once` and `truncated` is `more than 1 callers` (QY2, QY3). The plural is fixed, not adjusted to the number.
 
 **Nothing found.** `search` for a name no node has returns an empty `matches` and no error (QY4).
 
@@ -121,7 +141,9 @@ The result types, each defined by the feature that returns it:
 | `every_query_but_status_refuses_an_empty_store` | Unit | On an empty `MemoryStore`, `search`, `node`, `file`, `callers`, `callees`, `neighbors`, `impact`, `tests_to_run`, `explore`, `files` and `deps` each return `QueryError::Store(StoreError::NotIndexed)` (QY5) |
 | `same_question_gives_equal_answers` | Unit | Running each use case twice on `fixtures::acme()` gives equal `Answer`s (QY3) |
 | `answer_serialises_with_its_three_fields` | Unit | `serde_json::to_value` of an `Answer` has the keys `result`, `freshness` and `truncated` |
-| `limit_asks_for_one_more_and_says_more_than` | Unit | `callers` of a node with two callers and `limit = 1`: the store is asked for 2, one call is returned, and `truncated == Some("more than 1 callers")` (QY2) |
+| `limit_cuts_after_the_sort_and_says_more_than` | Unit | `callers` of `billing.services.process` with `limit = 1`: one call is returned, `billing.worker.relay_once`, not `tests.test_services.test_process`, and `truncated == Some("more than 1 callers")`. `ReversedStore` ([queries/README](./README.md#testing-strategy)) over the same store gives the same answer (QY2, QY3) |
+| `location_order_compares_scope_path_position` | Unit | Sorting Service `api` of stack `billing-api`, Stack `billing-api` (Workspace scope), Binary `api` of `billing-api`, `File src/billing/outbox.py`, Parameter `billing.outbox.record.invoice` (line 20 of that file), `File src/billing/worker.py` and `File src/ledger/clients.py` gives this order: Binary `api` of `billing-api` (no path), `outbox.py`, the parameter, `worker.py`, `clients.py` (project `ledger-api`), Service `api` of stack `billing-api`, Stack `billing-api`, whatever order they start in (QY3, E1) |
+| `location_order_breaks_ties_by_kind_name_then_id` | Unit | Two nodes added to a copy of the fixture at the same path, line and column: a `Function` `f` and a `Class` `f` order `Class` first (`class` before `function`). Two `Function`s with the same position and different qualified names order by qualified name. Two with every field equal but the ordinal order by id text (QY3) |
 
 QY2 and QY4 are tested by each query's own truncation and empty-result tests.
 

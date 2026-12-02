@@ -24,7 +24,7 @@ A node holds no timestamp and no copy of the source code. Source is read from th
 
 ```rust
 // node/mod.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // `serde::Serialize` by hand: {"id", "kind", "name", "qualified_name", "scope", "origin", "data"}, `kind` the `NodeKindName` and `data` the kind's data, `null` for a kind with none
 pub struct Node { id: NodeId, kind: NodeKind, name: Name, qualified_name: QualifiedName, scope: Scope, origin: Origin }
 
 pub struct ParsedNode {

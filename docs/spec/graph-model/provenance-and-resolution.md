@@ -54,9 +54,10 @@ Resolution storage names, in the order above: `import`, `self_member`, `same_fil
 
 ```rust
 // edge/provenance.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // `serde::Serialize` by hand: the snake-case name as a string; `Declared` is "declared", and its note is written by `Edge` as `note`
 pub enum Provenance { TreeSitter, Scip, Manifest, Compose, Dockerfile, Declared { note: Option<String> }, Heuristic }  // E4 by type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Resolution {
     Import, SelfMember, SameFile, Project, CrossProject, ReExport, Annotation,
     LocalInference, Inherited, Flow, Framework, RouteMatch, MessageMatch, CommandMatch,

@@ -22,32 +22,32 @@ Small types that check their own content. Each is refused at build time when its
 
 ```rust
 // position.rs
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
 pub struct Line(NonZeroU32);        // from 1
 impl Line {
     pub fn new(n: u32) -> Result<Self, DomainError>;   // 0 is Malformed { value: Line, .. }
     pub fn get(self) -> u32;
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
 pub struct Column(u32);             // from 0
 impl Column {
     pub fn new(n: u32) -> Self;
     pub fn get(self) -> u32;
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]   // `serde::Serialize` is written by hand: {"start_line", "start_column", "end_line", "end_column"}
 pub struct Span { start: (Line, Column), end: (Line, Column) }
 impl Span {
     pub fn new(start: (Line, Column), end: (Line, Column)) -> Result<Self, DomainError>;  // start <= end
     pub fn start(&self) -> (Line, Column);
     pub fn end(&self) -> (Line, Column);
 }
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
 pub struct Site { pub path: RelPath, pub line: Line, pub column: Column }   // no rule of its own
 
 // template.rs
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]   // `serde::Serialize` by hand: {"text": s}, {"hole": name}, {"unknown": true}
 pub enum TemplatePart { Text(String), Hole(String), Unknown }
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]   // `serde::Serialize` by hand: {"parts": [..]}
 pub struct Template(Vec<TemplatePart>);
 impl Template {
     pub fn new(parts: Vec<TemplatePart>) -> Self;   // merges adjacent Text parts, drops empty Text

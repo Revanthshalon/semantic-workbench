@@ -12,9 +12,9 @@ Three reads find nodes without a search: one node by id, the nodes with a qualif
 ## Interface
 
 ```rust
-async fn node(&self, id: &NodeId) -> Result<Option<Node>, StoreError>;
-async fn nodes_named(&self, scope: Option<&Scope>, qualified_name: &str) -> Result<Vec<Node>, StoreError>;
-async fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
+fn node(&self, id: &NodeId) -> Result<Option<Node>, StoreError>;
+fn nodes_named(&self, scope: Option<&Scope>, qualified_name: &str) -> Result<Vec<Node>, StoreError>;
+fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
 ```
 
 | Operation | Returns | Served by |
@@ -23,6 +23,8 @@ async fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
 | `nodes_named(Some(scope), q)` | Every node whose scope is `scope` and whose qualified name is `q` | `nodes_qualified_name` |
 | `nodes_named(None, q)` | Every node whose qualified name is `q`, in any scope | `nodes_qualified_name` |
 | `nodes_of_file(file)` | Every node whose scope is `Project(file.project)` and whose origin's path is `file.path` | `nodes_file` |
+
+`nodes_named` and `nodes_of_file` return a set: no order is promised, and the caller sorts ([store-port](./store-port.md#behaviour)). A store test compares them as sets.
 
 ## Rules
 
@@ -63,5 +65,4 @@ None beyond the reads' common errors in [store-port](./store-port.md#errors).
 
 | Question | Blocks |
 |---|---|
-| The order of `nodes_of_file`'s result. `nodes_file` is ordered by start line, which suggests that order, but no source sets it | `node --file`'s output order |
 | `nodes_named` takes the qualified name as `&str`, not `QualifiedName`. Is text that is not a valid qualified name an error, or simply no match? | `nodes_named` on bad input |

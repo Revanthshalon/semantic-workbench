@@ -40,9 +40,9 @@ A `Stack` is `Parsed` from its first compose file when its Compose name is read 
 
 ```rust
 // node/mod.rs
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]   // `serde::Serialize` by hand: {"type": "workspace", "name": null}, {"type": "project", "name": "billing-api"}, {"type": "stack", "name": "ledger"}
 pub enum Scope { Workspace, Project(ProjectId), Stack(ComposeName) }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // `serde::Serialize` by hand: {"type": "parsed", "path": .., "span": ..} or {"type": "declared"}
 pub enum Origin { Parsed { path: RelPath, span: Span }, Declared }
 
 /// What read a parsed node: a source file in a language, or a compose file.

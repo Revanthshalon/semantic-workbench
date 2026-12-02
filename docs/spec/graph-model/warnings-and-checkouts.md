@@ -52,11 +52,14 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 
 ```rust
 // record/warning.rs
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum WarningCode {
     NetworkNameUnknown, LinkWithoutSharedNetwork, DependencyPathNotAProject, FrameworkMismatch,
     FrameworkAppNotFound, EntryCommandMismatch, DockerfileUnreadable, FlowRoundLimit,
     HttpCallWithoutLink, MessageWithoutLink, CommandNotFound, StackNamedAfterFolder, SharedStackUnused,
 }
+#[derive(serde::Serialize)]
 pub struct Warning { code: WarningCode, subject: Option<NodeId>, message: String }
 impl Warning {
     pub fn new(code: WarningCode, subject: Option<NodeId>, message: String) -> Result<Self, DomainError>;   // A1
@@ -64,7 +67,9 @@ impl Warning {
 }
 
 // record/checkout.rs
+#[derive(serde::Serialize)]
 pub struct Head { pub commit: CommitId, pub branch: Option<String> }
+#[derive(serde::Serialize)]
 pub struct ProjectCheckout { pub project: ProjectId, pub head: Option<Head> }   // P3 by type
 ```
 

@@ -39,7 +39,7 @@ The class kinds are `Class`, `Protocol`, `Enum` and `TypeAlias`. The callable ki
 | RS6 | A `Calls` reference that resolves to a class kind gives an `Instantiates` edge. One that resolves to a callable kind, a `Variable`, a `Constant` or a `Field` gives a `Calls` edge. Any other target leaves it unresolved | Indexer |
 | RS7 | `TypeOf`, `Returns` and `Extends` references resolve only to class kinds. `Decorates` and `References` never resolve to a `File`. A reference whose target breaks this stays unresolved | Indexer |
 | RS8 | A resolved `Decorates` reference gives an edge from the decorator's node to the decorated node | Indexer |
-| RS9 | A resolved edge keeps the reference's site and data, has the `TreeSitter` provenance, and replaces the reference as [R4](../graph-model/unresolved-references.md) says | Indexer |
+| RS9 | A resolved edge keeps the reference's site and data, has the `TreeSitter` provenance, and is written with `resolve`, which keeps the reference's row, marked resolved ([SP5](./analysis-pipeline.md)) | Indexer |
 | RS10 | A dotted name whose head resolves to a `File` continues as a member of that module: `module.name` resolves to the module's definition `name`, or to the submodule's `File` | Indexer |
 | RS11 | A name whose parts are not all identifiers, such as a call on a call's result (`db.query(x).filter`), stays unresolved | Indexer |
 

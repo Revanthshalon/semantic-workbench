@@ -37,7 +37,7 @@ pub struct RawLsp {
     pub enabled: Option<bool>,
     pub server: Option<String>,
     pub command: Option<Vec<String>>,
-    pub settings: Option<YamlMapping>,            // any mapping; the YAML crate's mapping type
+    pub settings: Option<YamlMapping>,            // any mapping; `serde_json::Map<String, serde_json::Value>`, see raw-configuration
     pub servers: Option<BTreeMap<String, RawLsp>>,
 }
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]

@@ -16,7 +16,7 @@ This module reads the Python source of every project into the graph and then ana
 |---|---|---|---|
 | [python-parser](./python-parser.md) | `PythonParser`, `module_path`, `ParsedSource`, `ParseError`, the `File` node, same output every run | PP1 to PP7 | none |
 | [file-walk](./file-walk.md) | The files of a project: sorted, relative, links not followed, which files a parser claims | PW1 to PW4 | none |
-| [incremental-indexing](./incremental-indexing.md) | `check_file` with the racy-file rule, which files are read, `--force`, `--project`, files that are gone | PI1 to PI9 | python-parser, file-walk |
+| [incremental-indexing](./incremental-indexing.md) | `check_file` with the racy-file rule, which files are read, `--force`, `--project`, files that are gone | PI1 to PI10 | python-parser, file-walk |
 | [python-definitions](./python-definitions.md) | Every node kind a Python file gives, qualified names, ordinals, what is not a node | PD1 to PD17 | python-parser |
 | [node-details](./node-details.md) | `doc`, `signature`, flags, `visibility`, `decorators`, `type_parameters`, annotations, defaults | ND1 to ND12 | python-definitions |
 | [python-references](./python-references.md) | Every unresolved reference a Python file gives, `type_only` imports, callbacks, `__all__` | PR1 to PR14 | python-definitions |
@@ -66,7 +66,7 @@ These hold for every feature of the module. A feature repeats none of them.
 
 | Crate | Why |
 |---|---|
-| `tree-sitter`, `tree-sitter-python` | Reads Python source into a syntax tree |
+| `tree-sitter` (`0.27`), `tree-sitter-python` (`=0.25.0`, exact) | Reads Python source into a syntax tree. The grammar is pinned exactly because node ids depend on spans; bumping it is Ask-first ([python-parser](./python-parser.md)) |
 | `ignore`, `globset` | The walk: `.gitignore` files and `exclude` patterns |
 | `blake3` | Content hashes, through `ContentHash::of` ([content-hash](../graph-model/content-hash.md)) |
 
@@ -143,7 +143,7 @@ The expected stage 1 output of every Acme Shop file is `examples/acme-shop/out/s
 ### Boundaries
 
 - **Always:** build every value through its graph-model constructor. Name a rule's test after its id. Keep stage 1 free of any lookup into another file. Keep stage 2 free of any file read. Compare the Acme Shop result with `examples/acme-shop/site/graph.json`. Change this spec in the same change as the code it describes.
-- **Ask first:** adding a construct to a coverage table, a client library, a resolution rule or a `Resolution` value. Changing the default or the meaning of `analysis.flow_rounds`. Changing the reference graph.
+- **Ask first:** a new version of `tree-sitter-python`, which must keep every Acme id. Adding a construct to a coverage table, a client library, a resolution rule or a `Resolution` value. Changing the default or the meaning of `analysis.flow_rounds`. Changing the reference graph.
 - **Never:** create a `Topic`, `Queue` or `ConnectsTo` edge from code. Guess between candidates. Give an edge from code a provenance other than `TreeSitter`. Read a file in stage 2. Make one file's nodes depend on another file.
 
 ## Out of scope (deferred)
@@ -170,5 +170,5 @@ The expected stage 1 output of every Acme Shop file is `examples/acme-shop/out/s
 
 | Question | Blocks |
 |---|---|
-| Release 1 crate versions for `tree-sitter`, `tree-sitter-python`, `ignore` and `globset` are not given anywhere | Adding the crates |
+| Release 1 crate versions for `ignore` and `globset` are not given anywhere | Adding the crates |
 | Each feature lists its own open questions; none of them blocks another module | See each feature |

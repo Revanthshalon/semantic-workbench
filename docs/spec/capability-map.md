@@ -16,13 +16,13 @@ The specs in this folder are the source of truth. Where a spec consolidates an o
 | `workspace-indexing` | Projects, binaries, dependencies, compose, Dockerfiles, networks, links | W1 to W9, W13, W16, W15 (command words and scripts), C14, G10, I16 (the decision) | `configuration`, `storage` | [example-workspace.md](../example-workspace.md) | [workspace-indexing/](./workspace-indexing/README.md): 15 features |
 | `code-indexing` | Python parsing, resolution, flow, FastAPI, pytest, reach | I1 to I6, I10, I14 to I23 (I16: the Python probe), W11, W14, W15 (matching), C15 (what it does) | `workspace-indexing` | [python-parsing.md](../python-parsing.md) | [code-indexing/](./code-indexing/README.md): 28 features |
 | `queries` | The use cases behind `explore`, `node`, `query` (use case `search`), `callers`, `callees`, `impact`, `neighbors`, `files`, `deps`, `status` | Q1 to Q7, Q10 to Q14 | `storage`, `code-indexing` | [usage-guide.md](../usage-guide.md) | [queries/](./queries/README.md): 17 features |
-| `command-line` | The `workbench` commands and installation | U1 to U8, U11 | `queries`, `configuration`, `skills` | [usage-guide.md](../usage-guide.md) | [command-line/](./command-line/README.md): 6 features |
-| `utcp-manual` | The UTCP manual over the command line | M1 to M3, M5, M6, M8 | `command-line` | [utcp-manual.md](../utcp-manual.md) | [utcp-manual/](./utcp-manual/README.md): 5 features |
+| `command-line` | The `workbench` commands, the full `index` run, the `manual` command, and installation | U1 to U8, U11, M1 | `queries`, `configuration`, `skills`, `utcp-manual`, `workspace-indexing`, `code-indexing`, `storage` | [usage-guide.md](../usage-guide.md) | [command-line/](./command-line/README.md): 7 features |
+| `utcp-manual` | The UTCP manual and its tool list, as a library (the `manual` command that prints it is in `command-line`, M1) | M2, M3, M5, M6, M8 | `graph-model` | [utcp-manual.md](../utcp-manual.md) | [utcp-manual/](./utcp-manual/README.md): 4 features |
 
 Operational support (O, Release 3) gets its own module when Release 3 is specified.
 
 ## Build order
 
-`ground-rules`, then `graph-model`, then `configuration` and `storage`, then `skills` and `workspace-indexing`, then `code-indexing`, then `queries`, then `command-line`, then `utcp-manual`.
+`ground-rules`, then `graph-model`, then `configuration` and `storage`, then `skills` and `workspace-indexing`, then `code-indexing`, then `queries`, then `utcp-manual`, then `command-line`.
 
 This is the [roadmap](../roadmap.md)'s order. `queries` reuses `code-indexing`'s file-change check for freshness, and its tests run on the indexed Acme Shop graph.

@@ -118,7 +118,8 @@ A project may sit outside the workspace root, such as `../billing-api`. Prefer r
 | Crate | Why |
 |---|---|
 | `serde` with `derive` | The raw model. Not yet in `Cargo.toml`; added when first needed ([GR20](../ground-rules/README.md#working-rules-gr)) |
-| A maintained YAML crate for `serde` | Reading YAML. `serde_yaml` itself is no longer maintained. Which crate is an open question |
+| `serde-saphyr` (`2.2`) | Reading YAML into the raw model: `deny_unknown_fields`, an error on a duplicate key, and the line and column of a syntax error. `serde_yaml`, `serde_yaml_ng` and `serde_yml` are not used |
+| `serde_json` | The type of `lsp.settings` (`YamlMapping`) |
 | `thiserror` | `ConfigError`, `LocateError`, `SyntaxError`, `InitError`. Already in `Cargo.toml` |
 | `tempfile`, as a dev-dependency | Tests of `locate`, `load` and `init` in a temporary folder |
 
@@ -172,7 +173,7 @@ Every test is a unit test beside the code, except the binary tests named in a fe
 ### Boundaries
 
 - **Always:** report every problem, not the first. Name each problem's rule and field. Build every validated value through its domain `parse`. Keep every rule id and its Enforced value as written here.
-- **Ask first:** a new field in the format. A new rule id, or a change to a rule's meaning. Changing what `init` writes. Choosing the YAML crate.
+- **Ask first:** a new field in the format. A new rule id, or a change to a rule's meaning. Changing what `init` writes.
 - **Never:** `src/config` importing from `ports`, `use_cases` or `adapters`. Ignoring an unknown field. Overwriting a file in `init`. Reading a compose file, a manifest or a source file in this module. Writing outside `.workbench/` in `init`.
 
 ## Out of scope (deferred)
@@ -193,6 +194,4 @@ Every test is a unit test beside the code, except the binary tests named in a fe
 
 ## Open questions
 
-| Question | Blocks |
-|---|---|
-| Which maintained YAML crate for `serde` is used, such as `serde_yaml_ng` | raw-configuration |
+None.

@@ -3,7 +3,7 @@
 Status: draft
 Module: [`utcp-manual`](./README.md)
 Capabilities: `M2`, `M3`
-Depends on: [manual-document](./manual-document.md), [modes](./modes.md), [argument-safety](./argument-safety.md), [command-line/command-tree](../command-line/command-tree.md)
+Depends on: [manual-document](./manual-document.md), [modes](./modes.md), [argument-safety](./argument-safety.md). It depends on no feature of `command-line`: the check that each command parses as a `Cli` subcommand is [command-line/manual-subcommand](../command-line/manual-subcommand.md)'s (UM21)
 
 ## Objective
 
@@ -48,7 +48,7 @@ pub fn tool_specs(mode: Mode) -> Vec<ToolSpec>;
 | `file` | `offset` | integer, `minimum` `1`, maximum open | `1` |
 | `file` | `limit` | integer, `1` to `2000` | `200` (draft) |
 | `search` | `text` | string, `TEXT_PATTERN` | open |
-| `search` | `kind` | string, `enum`: `*` and every `NodeKindName::as_str` value, in the order of `NodeKindName::ALL` ([node-kinds](../graph-model/node-kinds.md)), as `query --kind` accepts ([CL3](../command-line/command-tree.md)) | `*` |
+| `search` | `kind` | string, `enum`: `*` and every `NodeKindName::as_str` value, in the order of `NodeKindName::ALL` ([node-kinds](../graph-model/node-kinds.md)), as `query --kind` accepts ([CL3](../command-line/command-tree.md), background only) | `*` |
 | `search` | `project` | string, `PROJECT_PATTERN` | `*` |
 | `search` | `limit` | integer, `1` to `100` | `10` |
 | `callers`, `callees` | `node` | string, `NODE_PATTERN` | open |
@@ -94,7 +94,6 @@ The defaults are the values the AI tool is told to send. They may differ from th
 | UM18 | `*` means no filter. Only `project` and `kind` accept it | Command |
 | UM19 | A flag that is only present or absent, and a repeatable option, are not in any tool: no command holds `--no-source`, `--failed`, `--unreached` or `--edge`. `--tests` appears only in `tests`, where it is fixed | Command |
 | UM20 | Every tool runs a query command. No tool runs `index`, `init`, `check`, `manual` or `skills` | Command |
-| UM21 | In every command, every required positional argument of the query command is filled by a placeholder, each placeholder fills a distinct argument, and the command, filled with values its schema allows, parses with `Cli::try_parse_from` as the matching query command of [command-tree](../command-line/command-tree.md) | Command |
 | UM22 | Every description is one or two sentences, not empty, and at most 300 characters. `explore`'s says to start with it, and holds the word `start` in any case | Command |
 
 ## Behaviour
@@ -125,9 +124,7 @@ None. A tool that breaks [argument-safety](./argument-safety.md) is refused by `
 | `star_is_the_no_filter_value` | Unit | `project` and `kind` accept `*`; no other argument's pattern or enum does (UM18) |
 | `no_flag_is_left_for_the_model_to_toggle` | Unit | No command holds `--no-source`, `--failed`, `--unreached` or `--edge`; only `tests`' holds `--tests` (UM19) |
 | `no_tool_runs_a_command_that_writes` | Unit | The subcommand of every command is one of `explore`, `node`, `query`, `callers`, `callees`, `impact`, `neighbors`, `files`, `deps`, `status`; none is `index`, `init`, `check`, `manual` or `skills` (UM20) |
-| `every_call_template_parses_as_a_command` | Unit | For each tool, the command filled with each argument's default, or a sample value its pattern allows, plus ` --json --workspace "/home/you/acme/workspace"`, split as `sh` would, parses with `Cli::try_parse_from` into the matching query command (UM21) |
-| `required_arguments_match_the_command` | Unit | In each command, every required positional of its query command is filled by a placeholder, and no two placeholders fill the same argument or flag (UM21) |
-| `node_and_file_are_two_tools` | Unit | `node` takes only `node`; `file` takes `file`, `offset`, `limit`. Filled, both parse as `workbench node`: `node`'s without `--file`, `file`'s with it (UM16, UM21) |
+| `node_and_file_are_two_tools` | Unit | `node` takes only `node`; `file` takes `file`, `offset`, `limit`. Both commands start `workbench node`; only `file`'s holds `--file` (UM16). That each parses as a `Cli` command is tested by [command-line/manual-subcommand](../command-line/manual-subcommand.md) (UM21) |
 | `neighbors_has_no_edge_argument` | Unit | The `neighbors` schema has no `edges` property and its command holds no `--edge` (UM19) |
 | `every_description_is_one_or_two_sentences` | Unit | No description is empty, none is longer than 300 characters, and each has one or two sentence ends (UM22) |
 | `explore_description_says_to_start_with_it` | Unit | `explore`'s description holds `start`, ignoring case (UM22) |

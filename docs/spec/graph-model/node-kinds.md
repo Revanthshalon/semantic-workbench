@@ -62,7 +62,7 @@ The data types and their fields are defined in [node-data](./node-data.md).
 ```rust
 // node/kind.rs
 /// A node's kind, holding the kind's own data (rule N8 by type).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // not serialised itself: `Node` writes `kind` (the `NodeKindName`) and `data` (the variant's data)
 pub enum NodeKind {
     // code
     File(Doc), Module(Doc), Namespace(Doc),
@@ -82,7 +82,8 @@ impl NodeKind {
 }
 
 /// The same 33 kinds without data: for ids, filters, storage and rule tables.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NodeKindName { File, Module, /* ... one per NodeKind variant ... */ Queue }
 impl NodeKindName {
     pub const ALL: [NodeKindName; 33];

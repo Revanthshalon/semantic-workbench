@@ -45,31 +45,31 @@ The fields:
 ```rust
 // node/data.rs. Public fields: these keep no rule alone. Rules that tie them to a kind
 // or a language are checked when the node is built.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct Callable {
     pub doc: Option<String>, pub signature: Option<String>, pub visibility: Option<Visibility>,
     pub is_async: bool, pub is_static: bool, pub is_abstract: bool, pub is_exported: bool,
     pub decorators: Vec<String>, pub type_parameters: Vec<String>,
     pub return_type: Option<String>, pub role: Option<FrameworkRole>,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct TypeDecl {
     pub doc: Option<String>, pub signature: Option<String>, pub visibility: Option<Visibility>,
     pub is_abstract: bool, pub is_exported: bool,
     pub decorators: Vec<String>, pub type_parameters: Vec<String>, pub role: Option<FrameworkRole>,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct Member {
     pub visibility: Option<Visibility>, pub is_static: bool, pub is_exported: bool,
     pub declared_type: Option<String>, pub default: Option<String>, pub role: Option<FrameworkRole>,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct Doc { pub doc: Option<String> }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RouteData { pub method: HttpMethod, pub path: Template, pub status_code: Option<u16>, pub tags: Vec<String> }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CommandData { pub program: String, pub path: Vec<String>, pub help: Option<String>, pub options: Vec<String> }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ServiceData {
     hosts: Vec<String>,                      // on every network: the container_name only. Sorted, deduplicated (N11)
     aliases: BTreeMap<String, Vec<String>>,  // by Network qualified name. Lists sorted, deduplicated, no empty list (N11)
@@ -83,24 +83,29 @@ impl ServiceData {
     pub fn hosts(&self) -> &[String];
     pub fn aliases(&self) -> &BTreeMap<String, Vec<String>>;
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct ProjectData { pub language: Language }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BinaryData { pub framework: Framework, pub framework_source: FrameworkSource }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Visibility { Public, Private, Protected, Internal }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ParamSource { Path, Query, Header, Cookie, Body, Form, File }
 
 // node/framework.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Framework { NoFramework, Fastapi { app: Option<QualifiedName> }, Angular }   // app by type (N10)
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Framework { #[serde(rename = "none")] NoFramework, Fastapi { app: Option<QualifiedName> }, Angular }   // app by type (N10)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FrameworkName { NoFramework, Fastapi, Angular }   // what the configuration names. as_str: "none", "fastapi", "angular"
 impl Framework { pub fn name(&self) -> FrameworkName; }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FrameworkSource { Declared, Compose, Dockerfile, Entry }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum FrameworkRole {
     App, Router { prefix: Option<Template>, tags: Vec<String> },
     Middleware, ExceptionHandler, LifecycleHook, Fixture, Model,

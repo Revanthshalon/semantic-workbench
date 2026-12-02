@@ -22,9 +22,11 @@ pub struct ContractRoute {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Side { Request, Response }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Consumer { Code(Location), DeclaredLink { from: Location } }   // a declared link has no call site
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -39,7 +41,7 @@ pub struct ContractChannel {
 }
 ```
 
-They fill `ImpactResult::api_contract` and `ImpactResult::event_contract` ([impact](./impact.md)). Route paths and payloads are read through [reading-analysis](../storage/reading-analysis.md). `TestCase` is [tests-to-run](./tests-to-run.md)'s.
+They fill `ImpactResult::api_contract` and `ImpactResult::event_contract` ([impact](./impact.md)). Route paths and payloads are read through [reading-analysis](../storage/reading-analysis.md). `TestCase` is [tests-to-run](./tests-to-run.md)'s. The routes, channels, callers and senders and handlers are sorted as [QY3](./query-results.md#rules) says: nodes and locations in location order, `tests` by test id, `paths` by full path.
 
 ## Rules
 
@@ -87,4 +89,3 @@ None.
 | The event contract lists "the declared links that publish and subscribe" to each channel, but `ContractChannel` has no field for them | `ContractChannel`'s final fields |
 | What fills `api_contract` when the node is a field: the field's own class, or the class that holds it | QY42 for fields |
 | Example-workspace also names `POST /v1/invoices/` with response `Invoice`; whether `acme()` holds that route, and so whether `invoice_api_contract` expects one route or two | `invoice_api_contract` |
-| The order of routes, channels, callers and tests | QY3 for contracts |

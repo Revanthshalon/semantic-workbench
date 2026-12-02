@@ -25,7 +25,7 @@ The command tree turns the words of a command line into one typed `Command`, wit
 | `query` | `workbench query <text> [--kind <kind>\|*] [--project <id>\|*] [--limit <n>]` |
 | `callers` | `workbench callers <node> [--depth <n>] [--limit <n>]` |
 | `callees` | `workbench callees <node> [--depth <n>] [--limit <n>]` |
-| `impact` | `workbench impact <node>... [--depth <n>] [--tests]`, or `workbench impact --file <project>:<path> [--depth <n>] [--tests]` |
+| `impact` | `workbench impact <node> [--depth <n>]`, or with `--tests`: `workbench impact <node>... --tests [--depth <n>]`, or `workbench impact --file <project>:<path> --tests [--depth <n>]` |
 | `neighbors` | `workbench neighbors <node> [--depth <n>] [--direction in\|out\|both] [--edge <kind>]...` |
 | `files` | `workbench files [--project <id>\|*] [--failed] [--unreached]` |
 | `deps` | `workbench deps` |
@@ -62,8 +62,8 @@ The command tree turns the words of a command line into one typed `Command`, wit
 | `query` | `--limit` | `u32` | 10, *queries* |
 | `callers`, `callees` | `--depth` | `u32` | 1, *queries* |
 | `callers`, `callees` | `--limit` | `u32` | 20, *queries* |
-| `impact` | `<node>...` | one or more node texts | |
-| `impact` | `--file` | `<project>:<path>` | |
+| `impact` | `<node>...` | one node text; with `--tests`, one or more | |
+| `impact` | `--file` | `<project>:<path>`, only with `--tests` | |
 | `impact` | `--depth` | `u32`, the code part only | 2, *queries* |
 | `impact` | `--tests` | switch | off |
 | `neighbors` | `--depth` | `u32` | 1, *queries* |
@@ -71,7 +71,7 @@ The command tree turns the words of a command line into one typed `Command`, wit
 | `neighbors` | `--edge` | an edge kind's storage name ([graph-model/edge-kinds](../graph-model/edge-kinds.md)), repeatable | none: every kind but `Contains` ([queries/neighbors](../queries/neighbors.md)) |
 | `files` | `--failed` | switch | off |
 | `files` | `--unreached` | switch | off |
-| `manual` | `--mode` | text | [utcp-manual/modes](../utcp-manual/modes.md) |
+| `manual` | `--mode` | text | [utcp-manual/modes](../utcp-manual/modes.md), as [manual-subcommand](./manual-subcommand.md) uses it |
 
 **Types**, in `src/adapters/driving/cli/mod.rs` and `exit.rs`:
 
@@ -141,7 +141,7 @@ fn parse_edge_kind(text: &str) -> Result<EdgeKindName, String>;   // EdgeKindNam
 
 **`--direction` left out.** `neighbors` in [queries/neighbors](../queries/neighbors.md) takes a plain `Direction`, so `Command::Neighbors` keeps `Option<Direction>` and [wiring](./wiring.md) puts the default in place of `None`. The default's value is open.
 
-**`--mode`.** `Command::Manual` keeps the mode as text. [wiring](./wiring.md) hands it to [utcp-manual/manual-command](../utcp-manual/manual-command.md), and maps its `UnknownMode` to `Outcome::Usage`, exit `2`.
+**`--mode`.** `Command::Manual` keeps the mode as text. [wiring](./wiring.md) hands it to [manual-subcommand](./manual-subcommand.md), and maps its `UnknownMode` to `Outcome::Usage`, exit `2`.
 
 `Platform` is owned by [skills/skill-links](../skills/skill-links.md). `ProjectId` by [graph-model/names-and-paths](../graph-model/names-and-paths.md). `NodeKindName` by [graph-model/node-kinds](../graph-model/node-kinds.md). `EdgeKindName` by [graph-model/edge-kinds](../graph-model/edge-kinds.md). `Direction` by [queries/walk](../queries/walk.md). A field that holds `None` for a filter means no filter. The `<node>` and `<project>:<path>` texts are kept as text here and parsed by [queries/node-ref](../queries/node-ref.md).
 
@@ -153,7 +153,7 @@ fn parse_edge_kind(text: &str) -> Result<EdgeKindName, String>;   // EdgeKindNam
 | CL2 | `--workspace`, `-v` and `--json` are global: each may come before or after the command, with the same result | Command |
 | CL3 | For `--project` on `explore`, `query` and `files`, and for `--kind` on `query`, the value `*` means no filter and parses as `None` | Command |
 | CL4 | `node` takes exactly one of `<node>` and `--file`. `--no-source` goes only with `<node>`; `--offset` and `--limit` go only with `--file`. Any other combination is a usage error | Command |
-| CL5 | `impact` takes one or more `<node>`, or `--file`, never both and never neither. `--depth` and `--tests` go with either | Command |
+| CL5 | `impact` takes exactly one `<node>`. With `--tests` it also takes several `<node>` or `--file`, never both and never neither. Several `<node>` or `--file` without `--tests` is a usage error, exit `2`, with the message `impact takes one node; several nodes or --file need --tests`. `--depth` goes with every form | Command |
 | CL6 | `--platform` takes `claude` or `copilot` and may be given more than once. On `init` it is accepted only with `--enable-shared-skills` | Command |
 | CL7 | `neighbors --direction` accepts only `in`, `out` and `both`. `--edge` may be given more than once, and each value is an edge kind's storage name | Command |
 | CL8 | A numeric flag takes a decimal `u32`. Text that is not one, or a `--kind`, `--edge` or `--project` value that is not a valid name, is a usage error. A number outside the range [queries/budgets](../queries/budgets.md) sets is passed on, not refused here. No source says which exit code an invalid `--project` id gives; exit `2`, as a wrong command line, is decided by the drafter | Command |
@@ -171,7 +171,7 @@ A usage error ends with `Outcome::Usage` and exit code `2`, and `workbench` with
 
 **`node`.** `workbench node billing-api:billing.worker.send_invoice --no-source` parses. `workbench node --file billing-api:src/billing/worker.py --offset 2 --limit 2` parses. `workbench node x --file billing-api:src/billing/worker.py` and `workbench node` alone are usage errors, exit `2`. So is `workbench node x --offset 2` (CL4).
 
-**`impact`.** `workbench impact a b --tests` gives two nodes. `workbench impact --file billing-api:src/billing/routes/invoices.py --tests` gives a file. `workbench impact a --file billing-api:src/x.py` is a usage error (CL5).
+**`impact`.** `workbench impact a` gives one node. `workbench impact a b --tests` gives two nodes. `workbench impact --file billing-api:src/billing/routes/invoices.py --tests` gives a file. `workbench impact a b` and `workbench impact --file billing-api:src/x.py` are usage errors with exit `2` and the message `impact takes one node; several nodes or --file need --tests` on standard error. `workbench impact a --file billing-api:src/x.py --tests` is a usage error (CL5).
 
 **Skills.** `workbench init --enable-shared-skills --platform claude` parses. `workbench init --platform claude` is a usage error. `workbench skills link --platform claude --platform copilot` gives both (CL6).
 
@@ -186,6 +186,7 @@ A usage error ends with `Outcome::Usage` and exit code `2`, and `workbench` with
 | No command, unknown command, unknown flag, missing argument | `Outcome::Usage(String)`, holding `clap`'s message | `2` |
 | `node` with both or neither of `<node>` and `--file`; a flag of one form with the other | `Outcome::Usage(String)` | `2` |
 | `impact` with nodes and `--file`, or with neither | `Outcome::Usage(String)` | `2` |
+| `impact` without `--tests` and with several nodes or `--file` | `Outcome::Usage` holding `impact takes one node; several nodes or --file need --tests` | `2` |
 | `init --platform` without `--enable-shared-skills` | `Outcome::Usage(String)` | `2` |
 | `--direction` other than `in`, `out`, `both`; an unknown `--kind` or `--edge` name; a `--project` that is not a valid project id; a numeric flag that is not a `u32` | `Outcome::Usage(String)` | `2` |
 
@@ -199,7 +200,8 @@ A usage error ends with `Outcome::Usage` and exit code `2`, and `workbench` with
 | `star_means_no_filter` | Unit | `--project '*'` on `query`, `explore` and `files`, and `--kind '*'` on `query`, parse as `None` (CL3) |
 | `node_takes_a_node_or_a_file_not_both` | Unit | Both together is an error; neither is an error; each alone parses (CL4) |
 | `node_flags_belong_to_their_form` | Unit | `node x --offset 2` and `node --file p:a.py --no-source` are errors (CL4) |
-| `impact_takes_several_nodes_or_a_file` | Unit | Two nodes give `ImpactTarget::Nodes` of length 2; `--file` with a node is an error; neither is an error (CL5) |
+| `impact_takes_one_node_without_tests` | Unit | `impact x` gives `ImpactTarget::Nodes` of length 1 and `tests == false` (CL5) |
+| `impact_several_nodes_or_file_need_tests` | Unit | With `--tests`: two nodes give `ImpactTarget::Nodes` of length 2, `--file p:a.py` gives `ImpactTarget::File`, `--file` with a node is an error, neither is an error. Without `--tests`, `impact a b` and `impact --file p:a.py` each give `Outcome::Usage` holding exactly `impact takes one node; several nodes or --file need --tests` and exit code `2` (CL5) |
 | `impact_tests_and_files_unreached_parse` | Unit | `impact x --tests` gives `tests == true`; `files --unreached` gives `unreached == true` (CL5) |
 | `platform_needs_enable_shared_skills` | Unit | `init --platform claude` alone is an error; with `--enable-shared-skills` it parses (CL6) |
 | `skills_link_takes_platforms` | Unit | `skills link --platform claude --platform copilot` gives `[Claude, Copilot]` (CL6) |
@@ -224,7 +226,6 @@ A usage error ends with `Outcome::Usage` and exit code `2`, and `workbench` with
 | Question | Blocks |
 |---|---|
 | Does `-v` have a long form, such as `--verbose`? The sources name only `-v` | CL2 help text |
-| `impact` without `--tests`: the `impact` use case takes one node. Is more than one `<node>`, or `--file`, accepted without `--tests`, and if so is the answer one result per node or one merged result? The usage guide shows several nodes and `--file` only with `--tests` | CL5, [wiring](./wiring.md) |
 | `impact --tests` with `--depth`: `tests_to_run` takes no depth. Owner to choose: a usage error (exit `2`), or accepted and ignored | CL5 |
 | `files --failed --unreached` together: an intersection (failed files no root reaches), a usage error, or one of them wins? `files` takes a status filter and `unreached: bool` separately | `files` parsing, [wiring](./wiring.md) |
 | Does `--project` on `index` accept `*`? The sources give `*` only for `query`, `explore` and `files` | CL3 |

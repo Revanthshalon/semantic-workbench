@@ -12,14 +12,14 @@ These reads give what stage 2 computed about a node: its inferred type, the root
 ## Interface
 
 ```rust
-async fn inferred_type(&self, node: &NodeId) -> Result<Option<InferredType>, StoreError>;
-async fn reached_by(&self, node: &NodeId) -> Result<Vec<Root>, StoreError>;
-async fn reached_from(&self, root: &Root) -> Result<Vec<NodeId>, StoreError>;
-async fn route_paths(&self, route: &NodeId) -> Result<Vec<RoutePath>, StoreError>;
-async fn route_paths_provided_by(&self, provider: &NodeId) -> Result<Vec<RoutePath>, StoreError>;
-async fn unmatched_http_calls(&self, node: &NodeId) -> Result<Vec<UnmatchedHttpCall>, StoreError>;
-async fn unmatched_messages(&self, node: &NodeId) -> Result<Vec<UnmatchedMessage>, StoreError>;
-async fn payloads(&self, of: &NodeId) -> Result<Vec<MessagePayload>, StoreError>;
+fn inferred_type(&self, node: &NodeId) -> Result<Option<InferredType>, StoreError>;
+fn reached_by(&self, node: &NodeId) -> Result<Vec<Root>, StoreError>;
+fn reached_from(&self, root: &Root) -> Result<Vec<NodeId>, StoreError>;
+fn route_paths(&self, route: &NodeId) -> Result<Vec<RoutePath>, StoreError>;
+fn route_paths_provided_by(&self, provider: &NodeId) -> Result<Vec<RoutePath>, StoreError>;
+fn unmatched_http_calls(&self, node: &NodeId) -> Result<Vec<UnmatchedHttpCall>, StoreError>;
+fn unmatched_messages(&self, node: &NodeId) -> Result<Vec<UnmatchedMessage>, StoreError>;
+fn payloads(&self, of: &NodeId) -> Result<Vec<MessagePayload>, StoreError>;
 ```
 
 | Operation | Returns | Served by |
@@ -32,6 +32,8 @@ async fn payloads(&self, of: &NodeId) -> Result<Vec<MessagePayload>, StoreError>
 | `unmatched_http_calls(node)` | Every unmatched HTTP call whose `from` is the node | `unmatched_http_calls` |
 | `unmatched_messages(node)` | Every unmatched message whose `from` is the node | `unmatched_messages` |
 | `payloads(of)` | Every payload whose `topic` is `of`, or whose `class` is `of` | The primary key of `message_payloads`, `message_payloads_class` |
+
+Every `Vec` is a set: no order is promised, and a store test compares as sets ([store-port](./store-port.md#behaviour)).
 
 ## Rules
 

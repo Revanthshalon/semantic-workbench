@@ -11,7 +11,7 @@ This feature holds the SQL of format `2`: every table, column, check, index and 
 
 ## Interface
 
-`src/adapters/driven/store/sqlite/schema.sql`, run as one script when a store is created ([opening-the-store](./opening-the-store.md)). Format version `1`.
+`src/adapters/driven/store/sqlite/schema.sql`, run as one script when a store is created ([opening-the-store](./opening-the-store.md)). Format version `2`.
 
 ```sql
 CREATE TABLE meta (
@@ -111,6 +111,7 @@ CREATE TABLE edges (
                      ('import', 'self_member', 'same_file', 'project', 'cross_project', 're_export',
                       'annotation', 'local_inference', 'inherited', 'flow', 'framework',
                       'route_match', 'message_match', 'command_match')),
+  stage            TEXT NOT NULL CHECK (stage IN ('workspace', '1', '2a', '2b', '2d', '2f')),
   note             TEXT,
   import_specifier TEXT,
   import_alias     TEXT,
@@ -152,6 +153,7 @@ CREATE UNIQUE INDEX edges_identity ON edges
 CREATE INDEX edges_source_kind ON edges (source, kind);
 CREATE INDEX edges_target_kind ON edges (target, kind);
 CREATE INDEX edges_stage_two   ON edges (resolved_by) WHERE resolved_by IN ('flow', 'route_match', 'message_match', 'command_match');
+CREATE INDEX edges_stage       ON edges (stage);
 
 CREATE TABLE files (
   project      TEXT NOT NULL,
@@ -176,6 +178,7 @@ CREATE TABLE unresolved_refs (
   site_path        TEXT NOT NULL,
   site_line        INTEGER NOT NULL,
   site_column      INTEGER NOT NULL,
+  resolved         INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0, 1)),
   flow_resolved    INTEGER NOT NULL DEFAULT 0 CHECK (flow_resolved IN (0, 1)),
   -- the data of the reference's kind, as on edges
   import_specifier TEXT,
@@ -332,26 +335,28 @@ CREATE TABLE project_checkouts (
   CHECK (branch IS NULL OR commit_id IS NOT NULL)
 ) WITHOUT ROWID;
 
+-- Holds the split tokens of each node's text, not the text: split_words is an
+-- application-defined function (see ST49), registered on every connection.
 CREATE VIRTUAL TABLE nodes_fts USING fts5 (
   name, qualified_name, doc, signature,
-  content = 'nodes', content_rowid = 'rowid'
+  tokenize = 'unicode61'
 );
 
 CREATE TRIGGER nodes_fts_insert AFTER INSERT ON nodes BEGIN
   INSERT INTO nodes_fts (rowid, name, qualified_name, doc, signature)
-  VALUES (new.rowid, new.name, new.qualified_name, new.doc, new.signature);
+  VALUES (new.rowid, split_words(new.name), split_words(new.qualified_name),
+          split_words(new.doc), split_words(new.signature));
 END;
 
 CREATE TRIGGER nodes_fts_delete AFTER DELETE ON nodes BEGIN
-  INSERT INTO nodes_fts (nodes_fts, rowid, name, qualified_name, doc, signature)
-  VALUES ('delete', old.rowid, old.name, old.qualified_name, old.doc, old.signature);
+  DELETE FROM nodes_fts WHERE rowid = old.rowid;
 END;
 
 CREATE TRIGGER nodes_fts_update AFTER UPDATE ON nodes BEGIN
-  INSERT INTO nodes_fts (nodes_fts, rowid, name, qualified_name, doc, signature)
-  VALUES ('delete', old.rowid, old.name, old.qualified_name, old.doc, old.signature);
+  DELETE FROM nodes_fts WHERE rowid = old.rowid;
   INSERT INTO nodes_fts (rowid, name, qualified_name, doc, signature)
-  VALUES (new.rowid, new.name, new.qualified_name, new.doc, new.signature);
+  VALUES (new.rowid, split_words(new.name), split_words(new.qualified_name),
+          split_words(new.doc), split_words(new.signature));
 END;
 ```
 
@@ -361,14 +366,14 @@ END;
 |---|---|---|
 | `meta` | key | `format_version`, `workbench_version`, `indexed_at` ([format-version](./format-version.md)) |
 | `nodes` | node, both layers | Each column is the node field, or node data field, of the same name. The comments group the data columns by data type. `kind` is not checked by the table: there are 33 kinds and the list grows with each language, and the domain types refuse an unknown kind |
-| `edges` | edge, both layers | The data of a kind has typed columns, each filled for its own kind only. A kind that gains data later gets a column in a new format version |
+| `edges` | edge, both layers | `stage` says which writer operation wrote the edge: `workspace` by `rebuild_workspace_layer`, `1` by `replace_file`, `2a` by `resolve`, and `2b`, `2d` or `2f` by `replace_analysis` for its flow, request, and message and invoke edges. It is not a field of the domain `Edge`, and no read returns it. The data of a kind has typed columns, each filled for its own kind only. A kind that gains data later gets a column in a new format version |
 | `files` | file record | `size` in bytes and `mtime` in nanoseconds, both taken when the file was hashed. `error` holds the parser's message, only for `failed` |
-| `unresolved_refs` | unresolved reference | `flow_resolved` is `1` for a reference stage 2b resolved. The kind's data has the same columns as on `edges`, for the code kinds that carry data: `imports`, `mounts`, `requests`, `sends` |
+| `unresolved_refs` | reference | `resolved` is `1` for a reference that stage 2a resolved or dropped, and `0` for one that is unresolved: the row is kept either way, and `clear_resolutions` sets it to `0` at every index ([resolving-references](./resolving-references.md)). `flow_resolved` is `1` for a reference stage 2b resolved. The kind's data has the same columns as on `edges`, for the code kinds that carry data: `imports`, `mounts`, `requests`, `sends` |
 | `call_sites`, `bindings`, `returns` | call site, assignment, return | Replaced with their file. `shape_value` as in [value-encoding](./value-encoding.md) |
 | `inferred_types`, `reach`, `route_paths`, `route_path_providers`, `unmatched_http_calls`, `unmatched_messages`, `message_payloads` | stage 2 record | Replaced at every index. Candidates are a JSON array of ids, never exactly one. `broker` is the external service a message's connection names, when known |
 | `warnings` | warning of the last index | `subject` is `NULL` for a warning about no node |
 | `project_checkouts` | project | `branch` `NULL` when on no branch; both `NULL` when not a git repository |
-| `nodes_fts` | node | A full-text index over `name`, `qualified_name`, `doc` and `signature`. It points at `nodes` and holds no copy |
+| `nodes_fts` | node | A full-text index over `name`, `qualified_name`, `doc` and `signature`. Its columns hold the split tokens of each text (ST49), not the text |
 
 ### What each index serves
 
@@ -379,6 +384,7 @@ END;
 | `edges_identity` | E6: no two edges share source, target, kind and site |
 | `edges_source_kind`, `edges_target_kind` | Every walk step: the edges out of, or into, a set of nodes, by kind |
 | `edges_stage_two` | Deleting the stage 2 edges at every index |
+| `edges_stage` | Deleting the `workspace` edges at every index |
 | `unresolved_refs_name` | Resolution: the references waiting for a name |
 | `bindings_name` | Every binding of one name in one place, to tell a name bound once from one bound more than once |
 | `reach_root` | Everything one root may run. The primary key serves which roots run one node |
@@ -438,16 +444,17 @@ Every other rule of the domain needs more than one row to decide, and `Graph::va
 | ST11 | The schema of format `2` is exactly the SQL above. Any change to it is a new format version ([ST20](./format-version.md#rules)) | Review |
 | ST12 | Deleting a node never deletes the edges that end at it. A commit is refused while an edge ends at a node that does not exist, because the foreign key on `edges.target` is checked at commit | Indexer |
 | ST13 | Deleting a node deletes the edges that start at it, the references, call sites, bindings and returns it holds, and every stage 2 record and warning that names it | Indexer |
-| ST14 | `nodes_fts` holds no copy of the text. Its three triggers keep it in step with every insert, delete and update of `nodes` | Indexer |
+| ST14 | Its three triggers keep `nodes_fts` in step with every insert, delete and update of `nodes` | Indexer |
+| ST49 | `nodes_fts` holds `split_words(text)` for each of its four columns. `split_words` lowercases nothing and puts a space at every `_`, every `.`, and every case change: between a lower-case letter or digit and an upper-case letter (`InvoiceRow` becomes `Invoice Row`), and between an upper-case letter and an upper-case letter followed by a lower-case one (`HTTPServer` becomes `HTTP Server`). The `unicode61` tokenizer then folds case. The function is registered on every connection that writes, so the triggers can call it | Indexer |
 | ST15 | `unresolved_refs` keeps the data of the reference's kind in the columns of the same name as on `edges`, each filled for its own kind only, so a stored reference reads back with its full `EdgeKind` | Indexer |
 
 ## Behaviour
 
-**Creating the schema.** The script runs in an empty file without error, on the SQLite that `sqlx` links.
+**Creating the schema.** The script runs in an empty file without error, on the SQLite that `rusqlite`'s `bundled` feature builds.
 
 **A refused row.** Inserting a `nodes` row with kind `binary` and no `framework` fails with a `CHECK` error. Through the port, such a row cannot be written: the domain types refuse the value first. The schema refusal is the second guard.
 
-**An edge that loses its target.** Deleting Class `Invoice` of `shared-api` leaves the `Imports` edge from billing's `worker.py` in place (ST12). If the transaction tried to commit then, the commit would fail. [replacing-a-file](./replacing-a-file.md) deletes such edges before commit.
+**An edge that loses its target.** Deleting Class `Invoice` of `shared-api` leaves the `Imports` edge from billing's `worker.py` in place (ST12). If the transaction tried to commit then, the commit would fail. [replacing-a-file](./replacing-a-file.md) deletes the stage `1` ones, and `clear_resolutions` and `replace_analysis` delete the rest, before commit.
 
 **Updating a node.** An `UPDATE` of a row keeps its `rowid`, so the edges that point at it stay, and the update trigger replaces its entry in `nodes_fts` (ST14).
 
@@ -464,7 +471,7 @@ All Unit, on SQLite only, in the adapter's tests. Each schema test creates the s
 
 | Test | Level | Asserts |
 |---|---|---|
-| `schema_creates_in_an_empty_file` | Unit | `schema.sql` runs without error, and `sqlite_master`, leaving out the FTS5 shadow tables `nodes_fts_data`, `nodes_fts_idx`, `nodes_fts_docsize` and `nodes_fts_config` and the indexes named `sqlite_autoindex_*`, lists exactly the 17 tables, `nodes_fts`, the 3 triggers and the 18 named indexes above (ST11) |
+| `schema_creates_in_an_empty_file` | Unit | `schema.sql` runs without error, and `sqlite_master`, leaving out the FTS5 shadow tables `nodes_fts_data`, `nodes_fts_idx`, `nodes_fts_docsize` and `nodes_fts_config` and the indexes named `sqlite_autoindex_*`, lists exactly the 17 tables, `nodes_fts`, the 3 triggers and the 19 named indexes above (ST11) |
 | `schema_refuses_empty_name` | Unit | A node with `name` `''` is refused (N1) |
 | `schema_refuses_workspace_scope_with_a_name` | Unit | `scope_type` `workspace` with `scope_name` `x` is refused (N3) |
 | `schema_refuses_duplicate_node_id` | Unit | A second node with the same id is refused (N6) |
@@ -473,6 +480,7 @@ All Unit, on SQLite only, in the adapter's tests. Each schema test creates the s
 | `schema_refuses_note_on_a_parsed_edge` | Unit | `note` with provenance `tree_sitter` is refused (E4) |
 | `schema_refuses_edge_from_a_missing_node` | Unit | An edge whose `source` is no node is refused at once (E5) |
 | `schema_refuses_commit_with_a_missing_target` | Unit | An edge whose `target` is no node is accepted, and the commit is refused (E5, ST12) |
+| `schema_refuses_an_edge_without_a_known_stage` | Unit | An edge with `stage` `NULL` is refused, and one with `stage` `3` is refused; one with each of `workspace`, `1`, `2a`, `2b`, `2d`, `2f` is accepted (ST11) |
 | `schema_refuses_duplicate_edge_identity` | Unit | Two edges with the same source, target, kind and no site are refused; two with different `site_line` are accepted (E6) |
 | `schema_refuses_duplicate_file_record` | Unit | Two records for one project and path are refused (F1) |
 | `schema_refuses_failed_file_without_error` | Unit | `status` `failed` with `error` `NULL` is refused, and `parsed` with an `error` too |
@@ -506,7 +514,8 @@ All Unit, on SQLite only, in the adapter's tests. Each schema test creates the s
 | `schema_refuses_duplicate_reach` | Unit | (H2) |
 | `deleting_a_node_keeps_edges_into_it` | Unit | Deleting a node leaves an edge that ends at it (ST12) |
 | `deleting_a_node_cascades` | Unit | Deleting a node deletes the edge that starts at it, its reference, call site, binding, return, inferred type, reach record and the warning about it (ST13) |
-| `fts_follows_insert_update_delete` | Unit | A node named `Invoice` is found by `nodes_fts MATCH 'Invoice'`; after an update to `Bill` it is found by `Bill` and not `Invoice`; after a delete by neither (ST14) |
+| `split_words_splits_names` | Unit | `split_words("InvoiceRow")` is `Invoice Row`, `split_words("invoice_repo")` is `invoice repo`, `split_words("billing.repo.InvoiceRepo")` is `billing repo Invoice Repo`, `split_words("HTTPServer")` is `HTTP Server` (ST49) |
+| `fts_follows_insert_update_delete` | Unit | A node named `Invoice` is found by `nodes_fts MATCH 'invoice'`; after an update to `Bill` it is found by `Bill` and not `Invoice`; after a delete by neither (ST14) |
 
 ## Out of scope (deferred)
 

@@ -16,9 +16,10 @@ The graph stores where each node is, not its source (ADR 0005). `node` and `expl
 pub struct SourceBlock { pub file: FileRef, pub start_line: u32, pub lines: Vec<String>, pub state: SourceState }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SourceState { Current, ChangedSinceIndex, Missing }
 
-pub async fn read_source<S: GraphStore, F: Files>(
+pub fn read_source<S: GraphStore, F: Files>(
     store: &S, files: &F, roots: &ProjectRoots, node: &Node,
 ) -> Result<Option<SourceBlock>, QueryError>;
 ```

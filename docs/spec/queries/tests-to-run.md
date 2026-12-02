@@ -21,7 +21,7 @@ pub struct TestCase { pub id: String, pub location: Location }   // id: tests/te
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct TestList { pub tests: Vec<TestCase> }
 
-pub async fn tests_to_run<S: GraphStore, F: Files>(
+pub fn tests_to_run<S: GraphStore, F: Files>(
     ctx: &QueryContext<S, F>, of: &TestsFor,
 ) -> Result<Answer<TestList>, QueryError>;
 ```

@@ -107,8 +107,11 @@ pub fn whole_span(text: &str) -> Span;
 | WC12 | A file that is not valid YAML gives `ComposeError::Syntax` naming that file. Nothing is merged | Indexer |
 | WC13 | A service's `container_name` is kept as written. A value that contains `${` is dropped: `container_name` is `None` | Indexer |
 | WC14 | A service's `aliases` are kept per network, as Docker resolves them: a map from the network key as written to the `aliases` list under that network in mapping form (`networks: {backbone: {aliases: [billing]}}`). Each list is sorted and deduplicated. A network written in list form has no entry. A value that contains `${` is dropped, and a network left with no value has no entry. An alias is looked up only on its own network in [networks](./networks.md#host-names) | Indexer |
+| WC15 | A `<<:` merge key is expanded before anything is read: its mapping, or each mapping in its list (earlier ones first), is merged into the mapping that holds the key. A key written in the parent mapping wins over a merged one, and a key in an earlier mapping of the list wins over a later one. Spans stay those of where each value is written, so a merged value keeps the span of the anchor it came from | Indexer |
 
 ## Behaviour
+
+**How a file is read.** Each file is read with `saphyr` (`0.4`) as `MarkedYaml`, which gives the line and column of every key and value. Spans (WC10) start from those positions, so no span is worked out by searching the text. A `serde` struct is not used, because it loses positions. `saphyr` does not expand `<<:` merge keys, so `read_compose` does it (WC15). `serde_yaml`, `serde_yaml_ng` and `serde_yml` are not used. A YAML error from `saphyr` becomes `ComposeError::Syntax`, with the file's path and the library's text (WC12).
 
 **Acme's shared file**, `docker-compose.yml` at the workspace root:
 
@@ -159,8 +162,9 @@ gives `name == Some("acme-infra")`, services `kafka` and `postgres` with no buil
 | `rule_wc9_include_and_extends_are_skipped_and_reported` | Unit | `skipped_keys` holds both |
 | `rule_wc10_service_span_covers_its_entry` | Unit | A block-style service of three lines spans from its key's column to the end of its third line |
 | `rule_wc11_whole_span_of_text` | Unit | `"a\nbc\n"` gives 1:0 to 2:2; `""` gives 1:0 to 1:0 |
-| `rule_wc12_broken_yaml_is_an_error` | Unit | `ComposeError::Syntax` naming the file |
+| `rule_wc12_broken_yaml_is_an_error` | Unit | `ComposeError::Syntax` naming the file, whose message is not empty |
 | `rule_wc13_container_name_is_kept_unless_variable` | Unit | `container_name: billing_api` is kept; `container_name: "${NAME}"` gives `None` |
+| `compose_merge_key_is_expanded_and_parent_wins` | Unit | With `x-base: &base {build: ., command: a}` and `api: {<<: *base, command: b}`, `api` has context `.` and the command `b`; the merged build keeps the span of where it is written under `x-base` (WC15) |
 | `rule_wc14_aliases_are_kept_per_network` | Unit | Aliases under two networks give two entries, each sorted and deduplicated; list-form networks give no entry; an alias holding `${` is dropped |
 | `rule_wc3_later_file_replaces_container_name_and_adds_aliases` | Unit | Two files for one service: the second's `container_name` wins; the aliases of both are present under their network keys |
 | `acme_files_have_no_host_names` | Unit | No Acme service has a `container_name` or aliases |

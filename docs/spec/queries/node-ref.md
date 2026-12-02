@@ -17,7 +17,7 @@ pub enum NodeRef { Id(NodeId), Named { scope: Option<String>, qualified_name: St
 
 impl NodeRef { pub fn parse(text: &str) -> Result<NodeRef, QueryError>; }
 
-pub async fn find_node<S: GraphStore>(store: &S, node: &NodeRef) -> Result<Node, QueryError>;
+pub fn find_node<S: GraphStore>(store: &S, node: &NodeRef) -> Result<Node, QueryError>;
 
 /// `<project>:<path>`, as `node --file` and `impact --tests --file` take it.
 pub fn parse_file_ref(text: &str) -> Result<FileRef, QueryError>;
@@ -32,7 +32,7 @@ pub fn parse_file_ref(text: &str) -> Result<FileRef, QueryError>;
 | QY7 | Text of exactly sixteen hex characters is a node id, `NodeRef::Id` | Command |
 | QY8 | Any other text is a name. The text before the first `:` is a scope name, a project id or a Compose name, and the rest is the qualified name. Text with no `:` is a qualified name with `scope == None`, which matches nodes in any scope | Command |
 | QY54 | `parse_file_ref` splits the text at the first `:`. The part before is a `ProjectId`, the part after a `RelPath` ([names-and-paths](../graph-model/names-and-paths.md)), giving `FileRef { project, path }`. Text with no `:`, or a part that is not a valid `ProjectId` or `RelPath`, is refused | Command |
-| QY9 | `find_node` returns the one node a reference names. A name that matches several nodes is `QueryError::Ambiguous`, listing every match as a `Location`. A reference that matches none is `QueryError::NotFound`, naming the text asked | Command |
+| QY9 | `find_node` returns the one node a reference names. A name that matches several nodes is `QueryError::Ambiguous`, listing every match as a `Location`, in the location order ([QY3](./query-results.md#rules)). A reference that matches none is `QueryError::NotFound`, naming the text asked | Command |
 
 ## Behaviour
 
@@ -65,7 +65,7 @@ pub fn parse_file_ref(text: &str) -> Result<FileRef, QueryError>;
 | `scope_and_name_are_split_at_the_first_colon` | Unit | `shared-api:shared_api.models.Invoice` gives scope `shared-api` and qualified name `shared_api.models.Invoice` (QY8) |
 | `name_without_scope_is_allowed` | Unit | `shared_api.models.Invoice` gives `scope == None` (QY8) |
 | `invoice_is_found_by_scope_and_name` | Unit | `find_node` returns Class `Invoice` (QY9) |
-| `api_in_billing_api_is_ambiguous` | Unit | `billing-api:api` gives `Ambiguous` with two locations: Binary `api` of project `billing-api` and Service `api` of stack `billing-api` (QY9) |
+| `api_in_billing_api_is_ambiguous` | Unit | `billing-api:api` gives `Ambiguous` with two locations, in this order: Binary `api` of project `billing-api` (a project scope comes first), then Service `api` of stack `billing-api` (QY9) |
 | `unknown_name_is_not_found` | Unit | `NotFound`, with `asked` the text given (QY9) |
 | `file_ref_is_split_at_the_first_colon` | Unit | `billing-api:src/billing/worker.py` gives project `billing-api` and path `src/billing/worker.py` (QY54) |
 | `file_ref_without_colon_is_refused` | Unit | `src/billing/worker.py` is refused (QY54) |
@@ -82,5 +82,4 @@ None.
 | Which text `NodeRef::parse` refuses, and with which error: an empty text, an empty scope (`:Invoice`), an empty qualified name (`shared-api:`) | The error cases of `parse` |
 | Whether hex is matched case-insensitively for an id | QY7's test of upper-case text |
 | A qualified name that is itself sixteen hex characters is read as an id and cannot be named without a scope | Whether QY7 needs an escape |
-| The order of the locations in `Ambiguous` | QY3 for this error |
 | How a node in the `Workspace` scope, such as Network `acme-backbone`, is named with a scope, if at all | Naming workspace nodes |

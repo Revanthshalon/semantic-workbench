@@ -37,14 +37,14 @@ The top level of every document:
 }
 ```
 
-**`index --json`** prints the `IndexSummary` of [workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md) as one pretty-printed JSON object, with the field names of the type: `files_read`, `files_skipped`, `nodes`, `edges`, `warnings` (each a `Warning` with `code`, `subject` and `message`) and `failed_files` (each a `FileRef` with `project` and `path`). It has no `result`, `freshness` or `truncated`, because it is not an `Answer`. On Acme Shop, after the workspace layer is indexed:
+**`index --json`** prints the merged `IndexSummary` of [wiring](./wiring.md#interface) as one pretty-printed JSON object, with the field names of the type: `files_read`, `files_skipped`, `nodes`, `edges`, `warnings` (each a `Warning` with `code`, `subject` and `message`) and `failed_files` (each a `FileRef` with `project` and `path`). It has no `result`, `freshness` or `truncated`, because it is not an `Answer`. On Acme Shop, indexed fresh into an empty store (CL52):
 
 ```json
 {
-  "files_read": 0,
+  "files_read": 21,
   "files_skipped": 0,
-  "nodes": 27,
-  "edges": 54,
+  "nodes": 178,
+  "edges": 287,
   "warnings": [
     { "code": "…", "subject": "…", "message": "…" }
   ],
@@ -52,14 +52,46 @@ The top level of every document:
 }
 ```
 
-The values of `warnings` are shown as `…`: how a `WarningCode` and a `NodeId` are written is an open question below.
+The values of `warnings` are shown as `…`: each is written as [How each type is written](#how-each-type-is-written) says.
 
-Every type is owned by [queries/query-results](../queries/query-results.md) and derives `serde::Serialize`; this feature prints it and adds no field.
+Every result type is owned by the `queries` feature that returns it and derives `serde::Serialize`; the domain types they hold are owned by [graph-model](../graph-model/README.md) and derive it too. This feature prints them, adds no field, and owns the one table of how each is written.
 
-```rust
-/// The JSON text of an answer: `serde_json::to_string_pretty`, then a newline.
-pub fn json<T: serde::Serialize>(answer: &Answer<T>) -> Result<String, serde_json::Error>;
-```
+### How each type is written
+
+Field names are the Rust field names. The encodings follow `examples/acme-shop/SCHEMA.md`, so `examples/acme-shop/site/graph.json` is the reference output. A struct is a JSON object with all its fields, in the order declared; an `Option` is `null` when absent, never left out; a `Vec` is an array; a `u32`, `u64` or `i64` is a JSON number.
+
+| Type | JSON |
+|---|---|
+| Every fieldless enum: `NodeKindName`, `EdgeKindName`, `Provenance`, `Resolution`, `HttpMethod`, `Language`, `DependencyManager`, `DependencyScope`, `Protocol`, `Visibility`, `ParamSource`, `FrameworkSource`, `MessageDirection`, `WarningCode`, `SourceState`, `Side` | The snake-case storage name, a string: `"tree_sitter"`, `"external_service"`, `"type_alias"`, `"cross_project"`, `"self_member"`, `"get"`. One name is not the plain snake case of its variant: `HttpMethod::WebSocket` is `"websocket"` |
+| `NodeId`, `ReferenceId` | A string of 16 lowercase hex characters: `"9f2c41d07ab35e18"` |
+| `ContentHash` | A string of 64 lowercase hex characters |
+| `ProjectId`, `ComposeName`, `Name`, `QualifiedName`, `CommitId` | A string, as held |
+| `RelPath` | A string with `/` separators, as held: `"src/billing/api.py"`, `"../billing-api/docker-compose.yml"` |
+| `Line` | A number from 1. `Column`: a number from 0 |
+| `Span` | `{"start_line": 14, "start_column": 0, "end_line": 15, "end_column": 70}` |
+| `Site` | `{"path": "src/billing/worker.py", "line": 9, "column": 0}` |
+| `Scope` | `{"type": "project", "name": "billing-api"}`, `{"type": "stack", "name": "ledger"}`, and for the workspace `{"type": "workspace", "name": null}` |
+| `Origin` | `{"type": "parsed", "path": <RelPath>, "span": <Span>}` or `{"type": "declared"}` |
+| `Template` | `{"parts": [{"text": "/v1/invoices/"}, {"hole": "invoice_id"}, {"unknown": true}]}` |
+| `Node` | `{"id", "kind", "name", "qualified_name", "scope", "origin", "data"}`. `kind` is the `NodeKindName`. It has no `ordinal` and no `layer`: `graph.json` has them, a `Node` does not |
+| `Node` `data` | `null` for a kind with none: `Import`, `EnumMember`, `Export`, `Workspace`, `Stack`, `Network`, `Topic`, `Queue`. `File`, `Module`, `Namespace`: `{"doc": null}`. A type kind: `{"doc", "signature", "visibility", "is_abstract", "is_exported", "decorators", "type_parameters", "role"}`. `Function`, `Method`, `Property`: `{"doc", "signature", "visibility", "is_async", "is_static", "is_abstract", "is_exported", "decorators", "type_parameters", "return_type", "role"}`. `Field`, `Variable`, `Constant`: `{"visibility", "is_static", "is_exported", "declared_type", "default", "role"}`. `Parameter`: `{"member": {as a field}, "source": null or "path", ...}`. `Route`: `{"method": "get", "path": <Template>, "status_code": 201 or null, "tags": []}`. `Command`: `{"program", "path": [..], "help", "options": [..]}`. `Project`: `{"language": "python"}`. `Binary`: `{"framework": {"type": "fastapi", "app": "billing.api.app"} or {"type": "none"} or {"type": "angular"}, "framework_source": "dockerfile"}`. `Service`, `ExternalService`: `{"hosts": [..], "aliases": {"<network qualified name>": [..]}}` |
+| `FrameworkRole` (`role`) | `null`, `{"type": "app"}`, `{"type": "router", "prefix": <Template> or null, "tags": []}`, `{"type": "fixture"}`, `{"type": "model"}`, and `"middleware"`, `"exception_handler"`, `"lifecycle_hook"` written the same way, as `{"type": ".."}` |
+| `Edge` | `{"source": <NodeId>, "target": <NodeId>, "kind", "data", "site", "provenance", "note", "resolved_by"}`. `kind` is the `EdgeKindName`; `site` is a `Site` or `null`; `resolved_by` a `Resolution` or `null`. `note` is the note of a `Declared` provenance, else `null`. It has no `stage`: the store keeps it, an `Edge` does not |
+| `Edge` `data` | `null` for a kind with none. `Imports`: `{"specifier", "alias", "type_only"}`. `DependsOn`: `{"scope": "build"}`. `ConnectsTo`: `{"protocol": "http"}`. `Mounts`: `{"prefix": <Template> or null, "tags": []}`. `Requests`: `{"method": "get", "path": "/v1/invoices/{invoice_id}"}`. `Sends`: `{"name": ..}`. `Invokes`: `{"words": [..]}` |
+| `Provenance` on its own | The snake-case name as a string. `Declared` is `"declared"`; its note is not part of it, only an `Edge` writes `note` |
+| `FileRecord` | `{"project", "path", "content_hash", "size", "mtime", "language", "status"}`; `mtime` in nanoseconds since 1970 UTC |
+| `ParseStatus` | `{"type": "parsed"}`, `{"type": "grammar_unavailable"}`, `{"type": "failed", "message": ".."}` |
+| `Root` | `{"type": "binary", "node": <NodeId>}`; the type is `"module"` or `"test"` for those roots |
+| `RoutePath` | `{"route", "binary", "method", "full_path", "uses_defaults", "providers", "tags"}`. It has no `complete`: `is_complete` is a method, not a field |
+| `InferredType` | `{"node", "class", "evidence"}` |
+| `UnmatchedHttpCall`, `UnmatchedMessage`, `MessagePayload` | An object of the fields of the type, `candidates` a list of `NodeId`s |
+| `Warning` | `{"code": "stack_named_after_folder", "subject": <NodeId> or null, "message": ".."}` |
+| `ProjectCheckout` | `{"project": "billing-api", "head": {"commit": "<40 hex>", "branch": "main"} or null}` |
+| `FileRef`, `Counts`, `SourceBlock`, `FileView`, and every other struct of a result | An object of the fields of the type, each written as this table says: `{"project": "billing-api", "path": "src/billing/api.py"}`, `{"nodes": 178, "edges": 287, "files": 21}` |
+| `Location` | `{"node", "kind", "scope", "qualified_name", "path", "line"}`; `path` and `line` are `null` for a declared node |
+| `Answer`, `Freshness` | As the top level above |
+| A tuple, as `(Location, Location)` in a contract channel | A two-element array |
+| An enum with data that is not listed above: `ImpactStep`, `Consumer`, `HttpCall`, `NodeDetails` | An object with one key, the variant's name in snake case, holding the variant's fields: `{"edge": {"edge": <Edge>, "type_only": false}}`, `{"crosses_topic": {"send": .., "topic": .., "receive": ..}}`, `{"declared_link": {"from": <Location>}}`. These enums derive `Serialize` with `#[serde(rename_all = "snake_case")]` |
 
 ## Rules
 
@@ -73,7 +105,7 @@ pub fn json<T: serde::Serialize>(answer: &Answer<T>) -> Result<String, serde_jso
 
 ## Behaviour
 
-**`impact`.** `workbench impact shared-api:shared_api.models.Invoice --json` on Acme Shop prints one JSON document. Parsed, it has `result.by_project` with four entries, `freshness.changed_files == 0`, and `truncated == null`. Standard error is empty ([X2](../ground-rules/output-streams.md)) (CL28, CL29).
+**`impact`.** `workbench impact shared-api:shared_api.models.Invoice --json` on Acme Shop prints one JSON document. Parsed, it has `result.by_scope` whose first four entries have scopes `{"type": "project", "name": "billing-api"}`, `ledger-api`, `shared-api` and `web-app`, in that order, `freshness.changed_files == 0`, and `truncated == null`. Standard error is empty ([X2](../ground-rules/output-streams.md)) (CL28, CL29).
 
 **`impact --tests`.** `workbench impact billing-api:billing.routes.invoices.get_invoice --tests --json` prints a document whose `result.tests[0].id` is `tests/test_api.py::test_get_invoice`.
 
@@ -96,6 +128,9 @@ pub fn json<T: serde::Serialize>(answer: &Answer<T>) -> Result<String, serde_jso
 | Test | Level | Asserts |
 |---|---|---|
 | `json_output_parses_and_has_freshness` | Binary | `impact shared-api:shared_api.models.Invoice --json` on the indexed fixture: standard output parses as one JSON value with keys `result`, `freshness` and `truncated` (CL28, CL29) |
+| `json_encoding_matches_reference_schema` | Unit | Owned by [graph-model](../graph-model/graph-validation.md#success-criteria): every node and edge of `fixtures::acme()` serialises to its object in `graph.json`, without `ordinal`, `layer` and `stage` |
+| `answer_encodes_a_location_as_the_table_says` | Unit | `serde_json::to_value` of `Location::of` Class `Invoice` is `{"node": "e25afd6a464c86c0", "kind": "class", "scope": {"type": "project", "name": "shared-api"}, "qualified_name": "shared_api.models.Invoice", "path": "src/shared_api/models.py", "line": 4}`, and of Binary `api` of `billing-api` has `"path": null` and `"line": null` |
+| `warning_and_checkout_encode_as_the_table_says` | Unit | The Acme `HttpCallWithoutLink` warning gives `{"code": "http_call_without_link", "subject": "21e04330c4d5d00a", "message": ..}`; the `shared-api` checkout gives `{"project": "shared-api", "head": {"commit": "e5324bd04b43bd22932e2bc555f6e86d8a1cb8b8", "branch": "main"}}` |
 | `json_is_pretty_and_ends_in_a_newline` | Unit | `json` of a hand-built `Answer` equals `serde_json::to_string_pretty` of it plus `"\n"` (CL28) |
 | `complete_answer_has_null_truncated` | Unit | `truncated == None` gives `"truncated": null` (CL29) |
 | `every_query_command_prints_one_json_document` | Binary | Each of the twelve forms in the table, with `--json`, on the indexed fixture: standard output parses as exactly one JSON value (CL28) |
@@ -116,5 +151,3 @@ None.
 |---|---|
 | What `--json` does on `init`, `skills link`, `check` and `manual`: print a JSON report, be accepted and ignored, or be refused? (`index` is decided: CL48. `manual` already prints JSON.) | CL28 for those commands, [wiring](./wiring.md) |
 | On a failure of a query command with `--json`, is standard output empty and the message on standard error only, or is there a JSON error document? (`index` is decided: standard output empty, CL48.) | Exit-1 behaviour of every `--json` query call, the UTCP manual |
-| How enums and ids are written in JSON: storage names in snake_case (`tree_sitter`), or Rust variant names (`TreeSitter`); a `NodeId` as 16 hex characters | CL30, the UTCP manual's tool descriptions |
-| `IndexSummary` does not yet include `CodeSummary` (files parsed, failed files); the feature that owns the full index run adds those fields | `index --json` field list |

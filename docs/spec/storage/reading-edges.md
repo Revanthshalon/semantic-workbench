@@ -12,7 +12,7 @@ Depends on: [store-port](./store-port.md), [memory-store](./memory-store.md)
 ## Interface
 
 ```rust
-async fn edges(&self, of: &[NodeId], direction: Direction, kinds: &[EdgeKindName]) -> Result<Vec<Edge>, StoreError>;
+fn edges(&self, of: &[NodeId], direction: Direction, kinds: &[EdgeKindName]) -> Result<Vec<Edge>, StoreError>;
 ```
 
 | `direction` | Returns | Served by |
@@ -21,7 +21,7 @@ async fn edges(&self, of: &[NodeId], direction: Direction, kinds: &[EdgeKindName
 | `Direction::In` | Every edge whose target is in `of` | `edges_target_kind` |
 | `Direction::Both` | Every edge whose source or target is in `of`, each once | both |
 
-`kinds` narrows the result to edges of those kinds.
+`kinds` narrows the result to edges of those kinds. The result is a set: no order is promised, and a walk sorts what it gets ([store-port](./store-port.md#behaviour)).
 
 ## Rules
 
@@ -67,4 +67,3 @@ None beyond the reads' common errors in [store-port](./store-port.md#errors).
 | Question | Blocks |
 |---|---|
 | What an empty `kinds` means: every kind, or none? No source says | ST26, every caller that wants every kind |
-| The order of the result | Store tests compare as sets until set |

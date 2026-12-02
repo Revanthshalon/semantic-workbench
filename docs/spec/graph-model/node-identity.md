@@ -21,6 +21,7 @@ This feature defines how a node's id and an unresolved reference's id are comput
 /// 64 bits of a BLAKE3 hash. Shown as 16 lowercase hex characters.
 /// No PartialOrd or Ord: the order of ids means nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize)] #[serde(into = "String")]   // 16 lowercase hex characters
 pub struct NodeId([u8; 8]);
 impl NodeId {
     pub fn parse(hex: &str) -> Result<Self, DomainError>;   // for ids typed by a user or read from a store
@@ -29,6 +30,7 @@ impl NodeId {
 impl fmt::Display for NodeId { /* 16 lowercase hex */ }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize)] #[serde(into = "String")]   // 16 lowercase hex characters
 pub struct ReferenceId([u8; 8]);       // same API as NodeId
 
 // There is no public NodeId or ReferenceId constructor besides `parse`. Ids are computed

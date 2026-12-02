@@ -63,7 +63,7 @@ Storage names, in variant order:
 
 ```rust
 // edge/kind.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // not serialised itself: `Edge` writes `kind` (the `EdgeKindName`) and `data` (the fields below, as JSON-encoding gives them)
 pub enum EdgeKind {
     // code
     Contains, Calls, Exports, Extends, Implements, References, TypeOf, Returns,
@@ -80,7 +80,8 @@ pub enum EdgeKind {
 }
 impl EdgeKind { pub fn name(&self) -> EdgeKindName; }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EdgeKindName { Contains, Calls, /* ... 29 ... */ Invokes }
 impl EdgeKindName {
     pub const ALL: [EdgeKindName; 29];
@@ -89,8 +90,8 @@ impl EdgeKindName {
     pub fn is_workspace(self) -> bool;     // 10
     pub fn is_framework(self) -> bool;     // Mounts, Handles, Injects, Requests, Sends, Receives
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum DependencyScope { Build, Dev }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Protocol { Http, Grpc, Database }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)] #[serde(rename_all = "snake_case")] pub enum DependencyScope { Build, Dev }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)] #[serde(rename_all = "snake_case")] pub enum Protocol { Http, Grpc, Database }
 ```
 
 ### The workspace edge table

@@ -76,22 +76,23 @@ In `Cargo.toml` now:
 |---|---|
 | `thiserror` (`2.0.21`) | Error types |
 
-Proposed, each added when first needed (GR20):
+Proposed, each added when first needed (GR20). Crates with a version in this table take that version:
 
 | Crate | Used for |
 |---|---|
 | `blake3` (`1.8.x`) | Node ids and content hashes. Added by the first change that computes ids. Its licence needs `Apache-2.0`, which GR14 already allows |
 | `serde` with `derive`, `serde_json` | The configuration model, the result of every query, `--json` and the UTCP manual |
-| A maintained YAML crate for `serde`, such as `serde_yaml_ng` | Reading YAML. `serde_yaml` itself is no longer maintained |
+| `serde-saphyr` (`2.2`), MIT OR Apache-2.0 | Reading `.workbench/config.yml` into the raw model: `deny_unknown_fields`, an error on a duplicate key, and the line and column of a syntax error |
+| `saphyr` (`0.4`), MIT OR Apache-2.0 | Reading compose files as `MarkedYaml`, which gives the span of every node. It does not expand `<<:` merge keys, so [compose-files](../workspace-indexing/compose-files.md) expands them. `serde_yaml` and `serde_yaml_ng` are not used, and `serde_yml` is never used (RUSTSEC-2025-0068) |
 | `toml` | Reading `pyproject.toml` |
 | `ignore` and `globset` | Walking a project by its own `.gitignore` files ([X4](./file-selection-and-failures.md)), and `exclude` patterns |
-| `tree-sitter` and `tree-sitter-python` | Parsing Python |
+| `tree-sitter` (`0.27`, MSRV 1.90), MIT | Parsing Python |
+| `tree-sitter-python` (`=0.25.0`, exact), MIT | The Python grammar, ABI 15. Pinned exactly because node ids depend on spans. Bumping it is Ask-first and must keep every Acme id |
 | `assert_cmd` and `tempfile`, as dev-dependencies | Tests that run the binary |
-| `sqlx` with SQLite | The SQLite store. `sqlx` is asynchronous, so the store port and every use case are `async` |
-| `tokio` | The runtime `main` builds to run the `async` use cases |
+| `rusqlite` (`0.43`, feature `bundled`, MSRV 1.89), MIT | The SQLite store. `bundled` builds SQLite with FTS5. It is synchronous, so the store port, the other ports and every use case are plain `fn`, and there is no async runtime (`sqlx` and `tokio` are not used). Reason: a single-process command-line tool runs one transaction at a time, so async would add a runtime and the `Send` problem and give nothing. A later Memgraph adapter can run its own runtime inside a synchronous method |
 | `clap` with `derive` | The command line |
 
-A crate not in `Cargo.toml` is an Ask-first boundary. When approved, it takes its latest release at the time of building, and it must pass `cargo deny check` (GR14).
+A crate not in `Cargo.toml` is an Ask-first boundary. When approved, it takes the version in this table, or its latest release at the time of building when the table gives none, and it must pass `cargo deny check` (GR14).
 
 Tools, not crates: `cargo-deny` (`cargo install cargo-deny --locked`) and `cargo-tarpaulin` (`cargo install cargo-tarpaulin --locked`).
 
@@ -207,7 +208,7 @@ Each test names its level: **unit** (beside the code, `#[cfg(test)]`), **store**
 ### Boundaries
 
 - **Always:** run the three checks before every commit, and `cargo deny check` when `Cargo.toml` or `Cargo.lock` changes; review each new crate for network I/O; give every item outside `#[cfg(test)]` a doc comment and every public type `Debug`; send results to standard output and everything else to standard error; exit `0`, `1` or `2` only; open the store read-only outside `index`; keep unit tests beside the code; write commit messages in Conventional Commits form.
-- **Ask first:** a new crate in `Cargo.toml`; a licence added to `deny.toml`; a new rule id; a change to a stored format or to how ids are encoded; a change to CI, in `.github/workflows/ci.yml`.
+- **Ask first:** a new crate in `Cargo.toml`; a licence added to `deny.toml`; a new rule id; a change to a stored format or to how ids are encoded; a new version of `tree-sitter-python`; a change to CI, in `.github/workflows/ci.yml`.
 - **Never:** `unwrap`, `expect` or `panic!` outside tests (CI denies them with `clippy::unwrap_used`, `clippy::expect_used` and `clippy::panic`); `unsafe` or `todo!()` anywhere; a `src/lib.rs`; a network call or telemetry in Release 1; a query or UTCP tool that writes to the store; a merge with a red CI job; an AI attribution trailer in a commit message.
 
 ### Success criteria

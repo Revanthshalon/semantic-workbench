@@ -2,7 +2,7 @@
 
 Status: draft
 Module: [`utcp-manual`](./README.md)
-Capabilities: `M1`
+Capabilities: `M2`
 Depends on: [argument-safety](./argument-safety.md)
 
 ## Objective
@@ -102,7 +102,7 @@ The values of each tool's `inputs` belong to [graph-tools](./graph-tools.md).
 
 **A path with spaces or letters outside ASCII.** `/home/you/acme shop/é` appears in every command as `--workspace "/home/you/acme shop/é"`: one value inside the quotes (UM5). The JSON encoder escapes nothing in it but what JSON needs.
 
-**A relative path.** `build_manual(tools, Path::new("acme/workspace"))` gives `ManualError::RelativeWorkspace { path: "acme/workspace" }` (UM5). The command makes the path absolute before it calls `build_manual` ([manual-command](./manual-command.md)), so a user never meets this error.
+**A relative path.** `build_manual(tools, Path::new("acme/workspace"))` gives `ManualError::RelativeWorkspace { path: "acme/workspace" }` (UM5). The command makes the path absolute before it calls `build_manual` ([command-line/manual-subcommand](../command-line/manual-subcommand.md)), so a user never meets this error.
 
 **A path that can end its quotes.** `/home/you/a"b` gives `ManualError::UnsafeWorkspace` ([UM15](./argument-safety.md)).
 
@@ -119,7 +119,7 @@ The values of each tool's `inputs` belong to [graph-tools](./graph-tools.md).
 | A tool fails a safety check | `ManualError::UnsafeTool { tool, source }` | `n/a` |
 | Writing the output fails | `ManualError::Write(io::Error)` | `n/a` |
 
-The exit codes these give through `workbench manual` belong to [manual-command](./manual-command.md).
+The exit codes these give through `workbench manual` belong to [command-line/manual-subcommand](../command-line/manual-subcommand.md).
 
 ## Success criteria
 

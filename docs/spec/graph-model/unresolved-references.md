@@ -47,6 +47,8 @@ impl UnresolvedReference {
 
 The Rust field `name` is a `Name`, so an empty name cannot be held.
 
+`UnresolvedReference` has no `resolved` field: the store holds that flag ([resolving-references](../storage/resolving-references.md)), and `unresolved()` returns only the references not marked resolved.
+
 ## Rules
 
 | Id | Rule | Enforced |
@@ -54,7 +56,7 @@ The Rust field `name` is a `Name`, so an empty name cannot be held.
 | R1 | `from` is a node in the graph | Graph |
 | R2 | `kind` is a code edge kind | Build |
 | R3 | No two references share an id | Graph |
-| R4 | A resolved reference is removed, and exactly one edge replaces it, with the same `from`, kind and site. Two exceptions: an `Overrides` reference whose bases all resolved, and none has the name, is removed with no edge. A reference resolved with `Flow` is kept, marked as resolved by flow, so that it can be tried again when the flow edges are rebuilt at the next index | Indexer |
+| R4 | A resolved reference keeps its row, marked resolved, and exactly one edge with the same `from`, kind and site comes from it. An `Overrides` reference whose bases all resolved, and none has the name, is marked resolved with no edge. A reference resolved with `Flow` is not marked resolved: it keeps its row and gets `flow_resolved`, so that it can be tried again when the flow edges are rebuilt at the next index. Every index resolves every reference again | Indexer |
 
 ## Behaviour
 

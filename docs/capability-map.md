@@ -105,22 +105,22 @@ The indexer turns the configuration, the dependency manager files and the compos
 
 ## G. Graph model
 
-Explained in [graph-model.md](./graph-model.md) and specified, with the rules to validate against, in [domain-model.md](./domain-model.md). The **Slice** column names the slice of the [implementation plan](./implementation-plan/00-overview.md#the-slices) that builds the row.
+Explained in [graph-model.md](./graph-model.md) and specified, with the rules to validate against, in [domain-model.md](./domain-model.md).
 
-| Id | Capability | Release | Decision | Slice |
-|---|---|---|---|---|
-| G1 | A node id computed from scope, path, kind, qualified name and ordinal, the same on every run, and written as 16 hex characters. One workspace node is the root, and every other node hangs below it through `Contains` | R1 | Decided | 1A, 1B |
-| G2 | Nodes for code: files, types, functions, imports, routes, components | R1 | Decided | 1B |
-| G3 | Nodes for the workspace: project, binary, stack, service, external service, network, topic, queue | R1 | Decided | 1B |
-| G4 | A node is either parsed from a file or declared with no file | R1 | Decided | 1B |
-| G5 | Edge data that cannot disagree with the edge's kind | R1 | Decided | 1C |
-| G6 | Rules for which node kinds a workspace edge may connect | R1 | Decided | 1C |
-| G7 | Provenance on every edge. A fact the configuration supplies, such as a service's binary, is `Declared` | R1 | Decided | 1C, 1E |
-| G8 | File records with a content hash and a parse status; unresolved references with their own identity | R1 | Decided | 1D |
-| G9 | A confidence score on inferred edges | Later | Decided | none |
-| G10 | A checkout for each project: the branch and commit the graph was built from | R1 | Decided | 1D |
-| G11 | Node data typed per kind, and checked against what the node's language can express | R1 | Decided | 1B |
-| G12 | Edge kinds for frameworks: `Mounts` with its prefix, `Handles`, `Injects`, each with rules for the node kinds it joins | R1 | Decided | 1C, 1E |
+| Id | Capability | Release | Decision |
+|---|---|---|---|
+| G1 | A node id computed from scope, path, kind, qualified name and ordinal, the same on every run, and written as 16 hex characters. One workspace node is the root, and every other node hangs below it through `Contains` | R1 | Decided |
+| G2 | Nodes for code: files, types, functions, imports, routes, components | R1 | Decided |
+| G3 | Nodes for the workspace: project, binary, stack, service, external service, network, topic, queue | R1 | Decided |
+| G4 | A node is either parsed from a file or declared with no file | R1 | Decided |
+| G5 | Edge data that cannot disagree with the edge's kind | R1 | Decided |
+| G6 | Rules for which node kinds a workspace edge may connect | R1 | Decided |
+| G7 | Provenance on every edge. A fact the configuration supplies, such as a service's binary, is `Declared` | R1 | Decided |
+| G8 | File records with a content hash and a parse status; unresolved references with their own identity | R1 | Decided |
+| G9 | A confidence score on inferred edges | Later | Decided |
+| G10 | A checkout for each project: the branch and commit the graph was built from | R1 | Decided |
+| G11 | Node data typed per kind, and checked against what the node's language can express | R1 | Decided |
+| G12 | Edge kinds for frameworks: `Mounts` with its prefix, `Handles`, `Injects`, each with rules for the node kinds it joins | R1 | Decided |
 
 ## S. Storage
 

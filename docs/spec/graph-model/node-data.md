@@ -7,7 +7,7 @@ Depends on: [names-and-paths](./names-and-paths.md), [positions-and-templates](.
 
 ## Objective
 
-This feature defines the data a node kind holds: a callable's flags and signature, a type declaration, a member, a route, a command, a service's host names and aliases, a project's language and a binary's framework. It also defines what each language can express and which framework role suits which kind, and how each kind's qualified name is formed. When it is done, every data type exists with its fields, `Framework::name` drops the app, and this feature defines N9, data that suits the language, N10, a role that suits the kind, and N11, a service's host names and aliases; [building-nodes](./building-nodes.md) checks them.
+This feature defines the data a node kind holds: a callable's flags and signature, a type declaration, a member, a route, a command, a service's host names and aliases, a project's language and a binary's framework. It also defines what each language can express and which framework role suits which kind, and how each kind's qualified name is formed. When it is done, every data type exists with its fields, `Framework::name` drops the app, and this feature defines N9, data that suits the language, N10, a role that suits the kind, N11, a service's host names and aliases, and N12, the names of a route and a command; [building-nodes](./building-nodes.md) checks N9 and N10, and `ServiceData::new` checks N11.
 
 ## Interface
 
@@ -69,16 +69,19 @@ pub struct Doc { pub doc: Option<String> }
 pub struct RouteData { pub method: HttpMethod, pub path: Template, pub status_code: Option<u16>, pub tags: Vec<String> }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandData { pub program: String, pub path: Vec<String>, pub help: Option<String>, pub options: Vec<String> }
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceData {
-    pub hosts: Vec<String>,                      // on every network: the container_name only. Sorted, deduplicated (N11)
-    pub aliases: BTreeMap<String, Vec<String>>,  // by Network qualified name. Lists sorted, deduplicated, no empty list (N11)
+    hosts: Vec<String>,                      // on every network: the container_name only. Sorted, deduplicated (N11)
+    aliases: BTreeMap<String, Vec<String>>,  // by Network qualified name. Lists sorted, deduplicated, no empty list (N11)
 }
 impl ServiceData {
+    /// N11. The only way to build a `ServiceData`: the fields are private and there is no `Default`.
     pub fn new(
         hosts: impl IntoIterator<Item = String>,
         aliases: impl IntoIterator<Item = (String, Vec<String>)>,
     ) -> Result<ServiceData, DomainError>;
+    pub fn hosts(&self) -> &[String];
+    pub fn aliases(&self) -> &BTreeMap<String, Vec<String>>;
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProjectData { pub language: Language }
@@ -126,8 +129,8 @@ Storage names, written as [shared-enums](./shared-enums.md) sets out:
 | `Network` | The real name when known, else the name in the compose file | `acme-backbone` |
 | `Topic`, `Queue` | The external service's name, `/`, the topic or queue name | `kafka/invoice.created` |
 | `File` | The file's path | `src/billing/worker.py` |
-| `Route` | Its handler's qualified name, `@`, the method and the local path. Its `name` is the method and the local path | `billing.routes.invoices.get_invoice@GET /{invoice_id}` |
-| `Command` | The module, `@`, the program and the path. Its `name` is the program and the path | `ledger.consumer@ledger-consumer replay` |
+| `Route` | Its handler's qualified name, `@`, then its `name` (rule N12) | `billing.routes.invoices.get_invoice@GET /{invoice_id}` |
+| `Command` | The module's qualified name, `@`, then its `name` (rule N12) | `ledger.consumer@ledger-consumer replay` |
 | Other code kinds | The language's own dotted path | `shared_api.models.Invoice` |
 
 ## Rules
@@ -151,31 +154,34 @@ A role suits only some kinds (rule N10):
 |---|---|---|
 | N9 | A code node's data suits the language of the file it is parsed from, and a binary's framework suits its project's language, as in the language table. The language is given when the node is built and is not stored on it | Build |
 | N10 | A role suits the kind, as in the role table. `app` is given only when `framework` is `Fastapi` | Build for the role, Type for `app` |
-| N11 | A `Service` or `ExternalService` holds `hosts`, the names it has on every network (the `container_name` only, so none or one), and `aliases`, its names on one network each, keyed by the `Network` node's qualified name. No text is empty. Every list is sorted and without duplicates, and a key with an empty list is dropped. The compose key is not in `hosts`. Neither field is part of the node's id | Build |
+| N11 | A `Service` or `ExternalService` holds `hosts`, the names it has on every network (the `container_name` only, so none or one), and `aliases`, its names on one network each, keyed by the `Network` node's qualified name. No text is empty. Every list is sorted and without duplicates, and a key with an empty list is dropped. The compose key is not in `hosts`. Neither field is part of the node's id. The fields are private, so `ServiceData::new` is the only way to build the value | Build |
+| N12 | A `Route`'s `name` is its HTTP method in uppercase, one space, then `Template::render` of its local path as written on the decorator, not the mounted path: `GET /{invoice_id}`. A WebSocket route's method is written `WEBSOCKET`. Its `qualified_name` is its handler's qualified name, `@`, then its `name`: `billing.routes.invoices.get_invoice@GET /{invoice_id}`. A `Command`'s `name` is the program, then each word of its path, joined by single spaces: `ledger-consumer replay`. Its `qualified_name` is the module's qualified name, `@`, then its `name`: `ledger.consumer@ledger-consumer replay`. The Acme Shop reference graph (`examples/acme-shop/site/graph.json`) follows this rule | Indexer |
 
-How the node constructors check them:
+N12 is kept by how the indexer forms the names, so no constructor checks it. `ServiceData::new` checks N11. The node constructors of [building-nodes](./building-nodes.md) check N9 (`Node::parsed`, `Node::binary`) and N10 (`Node::parsed`, `Node::restore`). What each refuses:
 
 | Rule | Refuses |
 |---|---|
 | N9 | Python with `Protected` or `Internal`, or with `Angular`. TypeScript with `Fastapi` |
 | N10 | `App` or `Router` off a `Variable`. `Middleware`, `ExceptionHandler`, `LifecycleHook` or `Fixture` off a `Function` or `Method`. `Model` off a `Class` |
-| N11 | An empty text in `hosts`, in an alias, or as a network key. Unsorted or repeated values are sorted and deduplicated, and a key with an empty list is dropped, none refused |
+| N11, by `ServiceData::new` | An empty text in `hosts`, in an alias, or as a network key. Unsorted or repeated values are sorted and deduplicated, and a key with an empty list is dropped, none refused |
 
 How the type keeps the Type part:
 
 | Rule | How the type keeps it |
 |---|---|
-| N11, for the kind | `hosts` and `aliases` are fields of `ServiceData`, which `Service` and `ExternalService` hold, and of no other data |
+| N11, for the kind | `hosts` and `aliases` are private fields of `ServiceData`, which `Service` and `ExternalService` hold, and of no other data |
 | N10, for `app` | `app` is a field of `Framework::Fastapi` and of no other variant |
 
 ## Behaviour
 
-- N9 and N10 are checked by `Node::parsed`, `Node::declared` and `Node::binary`, defined in [building-nodes](./building-nodes.md). `Node::parsed` takes the language from `ParsedFrom::Source`. `Node::binary` takes its project's `Language`. Neither stores the language.
+- N11 is checked by `ServiceData::new`, not by a node constructor. A `Service` node is given a `ServiceData` that already holds N11. Read the values with `hosts()` and `aliases()`.
+- N9 is checked by `Node::parsed` and `Node::binary`, and N10 by `Node::parsed` and `Node::restore`, defined in [building-nodes](./building-nodes.md). `Node::declared` checks neither: `DeclaredKind` has no code kind, no `Binary` and no role. `Node::parsed` takes the language from `ParsedFrom::Source`. `Node::binary` takes its project's `Language`. Neither stores the language.
 - A Python `Method` with `Protected` is refused with N9.
 - `Node::binary` with `Angular` and `Python` is refused with N9. `Fastapi` and `Python` is accepted.
 - `ServiceData::new` built from aliases `{"net": ["billing", "api", "billing"]}` holds `{"net": ["api", "billing"]}`: sorted, deduplicated (N11). An empty text entry is refused with N11.
 - Aliases `{"acme-backbone": ["billing", "api", "billing"], "edge": []}` hold `{"acme-backbone": ["api", "billing"]}`: sorted, deduplicated, and the empty list is dropped (N11). An empty alias or key is refused with N11.
 - `aliases` is keyed by the `Network` node's qualified name: the real name when known, else the stack-local key. The workspace layer fills it ([networks](../workspace-indexing/networks.md)).
+- N12 is kept by the indexer, so no node constructor refuses a name that breaks it. The three routes of the Acme Shop reference graph are named `GET /{invoice_id}`, `POST /` and `POST /entries`, with qualified names `billing.routes.invoices.get_invoice@GET /{invoice_id}`, `billing.routes.invoices.create_invoice@POST /` and `ledger.api.add_entry@POST /entries`. Its three commands are named `ledger-consumer`, `ledger-consumer run` and `ledger-consumer replay`, with qualified names `ledger.consumer@ledger-consumer`, `ledger.consumer@ledger-consumer run` and `ledger.consumer@ledger-consumer replay`.
 - A `Function` with role `Router` is refused with N10. A `Variable` with role `Router` is accepted.
 - `Framework::name` drops the data: `Fastapi { app: Some(..) }.name()` is `FrameworkName::Fastapi`. `NoFramework` is stored as `none`.
 
@@ -189,7 +195,7 @@ How the type keeps the Type part:
 
 ## Success criteria
 
-The N9 and N10 tests build nodes through the constructors of [building-nodes](./building-nodes.md), which check them.
+The N9 and N10 tests build nodes through the constructors of [building-nodes](./building-nodes.md), which check them. The N11 tests call `ServiceData::new` and read the result with `hosts()` and `aliases()`.
 
 | Test | Level | Asserts |
 |---|---|---|
@@ -198,8 +204,12 @@ The N9 and N10 tests build nodes through the constructors of [building-nodes](./
 | `rule_n9_binary_framework_suits_project_language` | Unit | `Node::binary` with `Angular` and `Python` is refused with N9. `Fastapi` and `Python` is accepted |
 | `rule_n10_router_role_only_on_variable` | Unit | A `Function` with role `Router` is refused with N10 |
 | `rule_n10_accepts_router_role_on_variable` | Unit | A `Variable` with role `Router` is accepted |
-| `rule_n11_hosts_and_aliases_sorted_and_deduplicated` | Unit | `ServiceData::new` with hosts `["b-name", "b-name"]` and aliases `{"net": ["billing", "api", "billing"]}` holds hosts `["b-name"]` and aliases `{"net": ["api", "billing"]}`. An empty text entry, alias or key is refused with N11 |
-| `rule_n11_empty_alias_list_is_dropped` | Unit | Aliases `{"net": []}` hold `{}` |
+| `rule_n11_hosts_and_aliases_sorted_and_deduplicated` | Unit | `ServiceData::new` with hosts `["b-name", "b-name"]` and aliases `{"net": ["billing", "api", "billing"]}` has `hosts()` `["b-name"]` and `aliases()` `{"net": ["api", "billing"]}` |
+| `rule_n11_refuses_empty_host` | Unit | `ServiceData::new` with hosts `[""]` is refused with N11 |
+| `rule_n11_refuses_empty_alias` | Unit | `ServiceData::new` with aliases `{"net": ["api", ""]}` is refused with N11 |
+| `rule_n11_refuses_empty_network_key` | Unit | `ServiceData::new` with aliases `{"": ["api"]}` is refused with N11 |
+| `rule_n11_empty_alias_list_is_dropped` | Unit | Aliases `{"net": []}` give `aliases()` `{}` |
+| `route_and_command_names_match_reference` | Unit | Names formed by N12 equal the values of `examples/acme-shop/site/graph.json`: a `GET` route to local path `/{invoice_id}` on handler `billing.routes.invoices.get_invoice` has `name` `GET /{invoice_id}` and `qualified_name` `billing.routes.invoices.get_invoice@GET /{invoice_id}`. A command of module `ledger.consumer`, program `ledger-consumer` and path `["replay"]` has `name` `ledger-consumer replay` and `qualified_name` `ledger.consumer@ledger-consumer replay`. Program `ledger-consumer` with an empty path has `name` `ledger-consumer`. A WebSocket route to `/ws` has `name` `WEBSOCKET /ws` |
 | `service_hosts_and_aliases_not_in_id` | Unit | Two `Service` nodes with the same compose key and different `hosts` or `aliases` have the same id |
 
 ## Out of scope (deferred)

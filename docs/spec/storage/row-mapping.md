@@ -35,8 +35,8 @@ Each column is the field of the same name. The node data of a kind fills its own
 | `role` | `variable` (`app`, `router`), `function` and `method` (`middleware`, `exception_handler`, `lifecycle_hook`), `class` (`model`), and `fixture` where it is set | the `role` of `Callable`, `TypeDecl` or `Member` |
 | `router_prefix`, `router_tags` | a node whose role is `router` | `FrameworkRole::Router { prefix, tags }` |
 | `route_method`, `route_path`, `route_status`, `route_tags` | `route`. `route_method` and `route_path` always | `RouteData { method, path, status_code, tags }` |
-| `hosts` | `service`, `external_service`. A JSON array of text, `[]` when empty | `ServiceData { hosts }` |
-| `aliases` | `service`, `external_service`. A JSON object of network qualified name to array of text, keys sorted, `{}` when empty | `ServiceData { aliases }` |
+| `hosts` | `service`, `external_service`. A JSON array of text, `[]` when empty | `ServiceData::hosts()` |
+| `aliases` | `service`, `external_service`. A JSON object of network qualified name to array of text, keys sorted, `{}` when empty | `ServiceData::aliases()` |
 | `command_program`, `command_path`, `command_options`, `command_help` | `command`. All but `command_help` always; the path and the options are JSON arrays | `CommandData { program, path, options, help }` |
 
 ### `edges`

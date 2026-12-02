@@ -4,7 +4,7 @@
 Usage: publish_wiki.py <repo-root> <output-dir>
 
 Page names: README -> Home, docs/X.md -> X, docs/adrs/N-x.md -> ADR-N-x,
-docs/implementation-plan/y.md -> Plan-y, docs/spec/m/README.md -> Spec-m,
+docs/spec/m/README.md -> Spec-m,
 docs/spec/m/f.md -> Spec-m-f, docs/spec/w.md -> Spec-w. Any other subfolder
 is flattened with '-'. Relative links between pages are rewritten to wiki
 links; links to anything else go to the repo on `develop`.
@@ -34,8 +34,6 @@ def page(p):
     n = p[len("docs/"):-3]
     if n.startswith("adrs/"):
         return "ADR-" + n[5:]
-    if n.startswith("implementation-plan/"):
-        return "Plan-" + n[len("implementation-plan/"):]
     if n.startswith("spec/"):
         name = n[len("spec/"):].removeprefix("SPEC-").removesuffix("/README")
         return "Spec-" + name.replace("/", "-")
@@ -79,15 +77,13 @@ def section(name, ps):
 
 
 adrs = [p for p in files if "/adrs/" in p]
-plan = [p for p in files if "implementation-plan" in p]
 spec = [p for p in files if p.startswith("docs/spec/")]
-rest = [p for p in files if p not in adrs + plan + spec and p != "README.md"]
+rest = [p for p in files if p not in adrs + spec and p != "README.md"]
 sidebar = (
     "[Home](Home)\n\n"
     + section("Design and reference", rest)
     + section("Module specs", spec)
     + section("Decisions (ADRs)", adrs)
-    + section("Implementation plan", plan)
 )
 with open(os.path.join(out, "_Sidebar.md"), "w", encoding="utf-8") as f:
     f.write(sidebar)

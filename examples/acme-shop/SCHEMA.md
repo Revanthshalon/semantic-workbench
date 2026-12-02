@@ -5,7 +5,7 @@ Every agent builds against this file. Root: this folder (`acme-graph/`).
 - `src/` the complete example source: one folder per project (`shared-api`, `billing-api`, `ledger-api`, `web-app`). Do not edit it.
 - `lib/ids.py` BLAKE3 and the id encoding. Import it; never reimplement ids. `node_id(scope_type, scope_name, path, kind, qualified_name, ordinal)`, `reference_id(...)`, `content_hash(bytes)`.
 - `out/` where each agent writes its JSON. One file per agent, never another agent's.
-- Spec, in the repository at `../../docs/`: `domain-model.md` (types, rules), `python-parsing.md` (what Python gives, stage 1 and stage 2), `example-workspace.md` (Acme Shop, its compose files, Dockerfiles, configuration), `graph-model.md`, `implementation-plan/step-1-domain-types.md` (Rust shapes, id bytes). Read-only.
+- Spec, in the repository at `../../docs/`: `domain-model.md` (types, rules), `python-parsing.md` (what Python gives, stage 1 and stage 2), `example-workspace.md` (Acme Shop, its compose files, Dockerfiles, configuration), `graph-model.md`, `spec/graph-model/` (Rust shapes, id bytes). Read-only.
 
 ## JSON conventions
 

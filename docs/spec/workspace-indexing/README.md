@@ -21,7 +21,7 @@ This module turns the configuration, each project's `pyproject.toml`, the compos
 | [service-command-line](./service-command-line.md) | The command line a built service runs, by Docker's rules, its source, the program it names and its command words; `DockerfileUnreadable` | WE1 to WE10 | compose-files, dockerfiles, pyproject-manifest |
 | [stacks](./stacks.md) | Which stacks exist, their Compose names and origins, `Uses` edges; `StackNamedAfterFolder`, `SharedStackUnused` | WS1 to WS8 | compose-files |
 | [networks](./networks.md) | Each network's real name, its node, scope and origin, `Joins` edges; `NetworkNameUnknown`; `CF15` | WN1 to WN9, CF15 | stacks |
-| [service-matching](./service-matching.md) | Which project and binary each service is: `Runs`, `BuiltFrom` or an external service; `CF14`, `CF16` | WV1 to WV9, CF14, CF16 | stacks, service-command-line |
+| [service-matching](./service-matching.md) | Which project and binary each service is: `Runs`, `BuiltFrom` or an external service; `E10`, `CF14`, `CF16` | WV1 to WV9, E10, CF14, CF16 | stacks, service-command-line |
 | [binary-frameworks](./binary-frameworks.md) | The framework-probe port, each binary's framework and app; `FrameworkMismatch`, `EntryCommandMismatch` | WB1 to WB8 | service-matching |
 | [projects-and-binaries](./projects-and-binaries.md) | The workspace, project and binary nodes, each entry file's node and record, `EntryPoint`; `CF17`, `CF19` | WP1 to WP7, CF17, CF19 | binary-frameworks, compose-files |
 | [links](./links.md) | Declared links as `ConnectsTo`, `Publishes` and `Subscribes`, and the topic and queue nodes; `CF18` | WK1 to WK5, CF18 | stacks, service-matching |

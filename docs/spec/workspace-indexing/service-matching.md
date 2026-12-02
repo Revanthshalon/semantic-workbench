@@ -65,8 +65,9 @@ A configuration `services` mapping is defined in [stacks of configuration](../co
 | WV9 | `Runs` gives a `Runs` edge from the service to the binary, and `BuiltFrom` a `BuiltFrom` edge from the service to the project, each with the role's provenance | Indexer |
 | CF14 | Every key under a stack's `services` in the configuration is a service in that stack's files. A key that is not gives a `ConfigProblem` with `ConfigRule::Cf14` | Indexer |
 | CF16 | When a shared stack gives `projects`, a service mapped to a project in it has that project in the list. One that does not gives a `ConfigProblem` with `ConfigRule::Cf16` | Indexer |
+| E10 | A `Runs` edge leads to a binary of the project whose folder the service is built from. Service matching is where the build context is known, so it only ever gives `Runs { project, binary }` with the binary taken from `project`'s own binaries (WV1, WV3, WV4). `Graph::validate` cannot check it, since `ServiceData` holds no build context. Its id is in `RuleId` ([errors-and-rule-ids](../graph-model/errors-and-rule-ids.md)) | Indexer |
 
-CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) and [E10](../graph-model/graph-validation.md#edge-rules) hold for what this feature gives.
+CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) holds for what this feature gives. E10 is owned here, and its test runs through `match_services`.
 
 ## Behaviour
 
@@ -107,6 +108,7 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 | `rule_wv3_billing_services_run_their_binaries_from_compose` | Unit | Both are `Runs` with `Compose` |
 | `rule_wv4_ledger_services_run_their_binaries_from_their_command_lines` | Unit | `api` runs `api` with `Dockerfile`, from the `CMD` of ledger's Dockerfile, and `consumer` runs `consumer` with `Compose`, from its compose command. The configuration maps neither |
 | `rule_wv4_module_matches_a_package_main` | Unit | `python -m tool` matches an entry `src/tool/__main__.py` |
+| `rule_e10_runs_leads_to_own_project_binary` | Unit | With `billing-api` (binaries `api` and `worker`) and `ledger-api` (binaries `api` and `consumer`), `match_services` on billing's `api` service, built from `../billing-api` with target `api`, gives `Runs { project: billing-api, binary: api }`, never `ledger-api`'s `api`, although both projects have a binary named `api`. No `Runs` role names a binary that is not of its `project` |
 | `rule_wv5_no_binary_gives_built_from` | Unit | `BuiltFrom` with `Compose`; with a project-only mapping, `BuiltFrom` with `Declared` |
 | `rule_wv6_kafka_and_postgres_are_external` | Unit | `External` |
 | `rule_wv7_build_context_with_a_variable_needs_a_mapping` | Unit | One problem, `ConfigRule::Cf26`, that names the service and says to map it under `services` |

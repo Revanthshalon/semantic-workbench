@@ -58,7 +58,7 @@ pub fn build_workspace_layer(input: LayerInput<'_>) -> Result<WorkspaceLayer, La
 | WY4 | Each `LayerWarning` becomes one `Warning` with the same code and message, whose subject is the id of the node its `Subject` names | Indexer |
 | WY5 | Each configured project gets one checkout, from `project_checkout` ([WG6](./project-checkouts.md#rules)). A project with no entry in `checkouts` gets `head: None` | Indexer |
 | WY6 | Warnings are listed in the order the resolvers raised them, the resolvers in the order of WY2. Decided by the drafter (no source sets it) | Indexer |
-| WY7 | The layer fills `ServiceData.hosts` (the `container_name`) and `ServiceData.aliases` on each `Service` and `ExternalService` node ([WN8](./networks.md#rules)). It maps each network key of the compose reader's `aliases` to that network node's qualified name: the real name, or the key for a nameless network ([WN6](./networks.md#rules)). `HostIndex::build` ([WN9](./networks.md#host-names)) runs after the layer is in the graph and before code-indexing stages 2d and 2f; the layer builds no `HostIndex` | Indexer |
+| WY7 | The layer builds each `Service` and `ExternalService` node's `ServiceData` with `ServiceData::new(hosts, aliases)`, with the `container_name` as `hosts` and the aliases per network ([WN8](./networks.md#rules)). It maps each network key of the compose reader's `aliases` to that network node's qualified name: the real name, or the key for a nameless network ([WN6](./networks.md#rules)). `HostIndex::build` ([WN9](./networks.md#host-names)) runs after the layer is in the graph and before code-indexing stages 2d and 2f; the layer builds no `HostIndex` | Indexer |
 
 ## Behaviour
 

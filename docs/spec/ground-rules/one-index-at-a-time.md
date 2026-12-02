@@ -17,7 +17,7 @@ None. The types and functions named under Errors and Success criteria, such as `
 
 | Id | Rule | Enforced |
 |---|---|---|
-| X5 | One `index` at a time per workspace. Queries keep working while an index runs, and see the graph as it was until the index finishes. An index that fails changes nothing. One index is one write transaction. While one index runs, a second cannot open its transaction and stops with exit code `1` and `an index is already running` | Indexer |
+| X5 | One `index` at a time per workspace. Queries keep working while an index runs, and see the graph as it was until the index finishes. An index that fails changes nothing. One index is one write transaction. While one index runs, a second cannot open its transaction and stops with exit code `1` and `an index is already running` | Command |
 
 ## Behaviour
 

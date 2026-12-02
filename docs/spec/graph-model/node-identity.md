@@ -55,7 +55,7 @@ The id is a hash of five inputs:
 2. The path from the origin, or nothing for a declared node.
 3. The kind.
 4. The qualified name.
-5. The ordinal: how many earlier nodes in the same file share the first four inputs. The first has `0`.
+5. The ordinal: how many earlier nodes in the same file share the first four inputs (scope, path, kind and qualified name). A node is earlier when its span starts earlier, by line and then by column. The kind is one of the four inputs, so ordinals count per kind: a `Function` `f` and a `Class` `f` in one file both have ordinal `0`. The first has `0`.
 
 The hash is BLAKE3, and the id is its first 8 bytes. Each input is written with its length in front of it before hashing, so two different sets of inputs can never produce the same bytes. Two nodes sharing an id is about a 1 in 40 million chance in a graph of a million nodes, and rule [N6](./graph-validation.md#rules) stops the index if it ever happens.
 
@@ -107,7 +107,7 @@ N2 and N5 need no check: the id is computed in the constructor and there is no o
 - **Stable.** Building the same node twice gives the same id (N5). Building the Acme fixture twice gives equal graphs.
 - **The scope decides.** The two `api` services of Acme Shop have the same kind and the same name. One is in stack `billing-api` and one in stack `ledger`, so their ids differ. A project named `billing` and a stack named `billing` also differ, because the scope's type is hashed with its name.
 - **The root is the same everywhere.** The workspace node's qualified name is always `workspace`, so its id is `cf04ba99fe901113` on every machine. The folder name is only its display name.
-- **The ordinal separates duplicates.** Two `Function`s `f` in one file have ordinals `0` and `1`, and different ids. Line numbers are not hashed, so editing a line above a function keeps its id.
+- **The ordinal separates duplicates.** Two `Function`s `f` in one file have ordinals `0` and `1`, and different ids. The ordinal counts per kind, among nodes with the same scope, path and qualified name, in span-start order (line, then column): a `Function` `f` and a `Class` `f` are not duplicates of each other. Line numbers are not hashed, so editing a line above a function keeps its id.
 - **Renames change ids.** Renaming a project's id, or moving a file, gives its nodes new ids.
 
 ## Errors

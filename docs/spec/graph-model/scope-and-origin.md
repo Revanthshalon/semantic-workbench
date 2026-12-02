@@ -50,7 +50,7 @@ pub enum Origin { Parsed { path: RelPath, span: Span }, Declared }
 pub enum ParsedFrom { Source(Language), Compose }
 ```
 
-N3 and N4 are checked by `Node::parsed` and `Node::declared`, defined in [building-nodes](./building-nodes.md).
+N3 is checked by `Node::parsed`, `Node::declared` and `Node::restore`, and N4 by `Node::parsed` and `Node::restore`, defined in [building-nodes](./building-nodes.md). `Node::declared` takes a `DeclaredKind` that has no code kind, so the type keeps the code-kind part of N4.
 
 ## Rules
 
@@ -64,7 +64,7 @@ How the node constructors check them:
 | Rule | Refuses |
 |---|---|
 | N3 | Any scope the Scope table does not give the kind. A `..` path under a `Project` scope too |
-| N4 | A declared code node. A parsed `Workspace`, `Project`, `Binary`, `Topic` or `Queue`. A code kind from `ParsedFrom::Compose`, a workspace kind from `ParsedFrom::Source`. Only `Stack`, `Service`, `ExternalService` and `Network` may come from `Compose` |
+| N4 | A declared code node (`Node::declared` cannot be given one; `Node::restore` can). A parsed `Workspace`, `Project`, `Binary`, `Topic` or `Queue`. A code kind from `ParsedFrom::Compose`, a workspace kind from `ParsedFrom::Source`. Only `Stack`, `Service`, `ExternalService` and `Network` may come from `Compose` |
 
 ## Behaviour
 
@@ -90,7 +90,7 @@ These tests build nodes through the constructors of [building-nodes](./building-
 | `rule_n3_refuses_service_in_project_scope` | Unit | `DomainError::Rule { rule: N3, .. }` |
 | `rule_n3_refuses_parent_path_in_project_scope` | Unit | A file node at `../x.py` in a project scope is refused with N3 |
 | `rule_n3_accepts_service_in_stack_scope` | Unit | A `Service` in a `Stack` scope is accepted |
-| `rule_n4_refuses_declared_code_node` | Unit | A declared `Function` is refused with N4 |
+| `rule_n4_refuses_declared_code_node` | Unit | `Node::restore` of a `Function` with origin `Declared` is refused with N4. `Node::declared` cannot be given a code kind, because `DeclaredKind` has none |
 | `rule_n4_refuses_parsed_topic` | Unit | A parsed `Topic` is refused with N4 |
 | `rule_n4_refuses_code_kind_from_compose` | Unit | A `Class` with `ParsedFrom::Compose` is refused with N4 |
 | `rule_n4_accepts_parsed_service_from_compose` | Unit | A parsed `Service` with `ParsedFrom::Compose` is accepted, and so is a declared `Topic` |

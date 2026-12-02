@@ -31,7 +31,7 @@ pub fn status(answer: &Answer<StatusReport>) -> String;
 | `IndexSummary` | [workspace-indexing/index-workspace-layer](../workspace-indexing/index-workspace-layer.md) | `files_read`, `files_skipped`, `nodes`, `edges`, `warnings: Vec<Warning>`, `failed_files: Vec<FileRef>` |
 | `StatusReport` | [queries/status](../queries/status.md) | Counts, checkouts, warnings, failed files |
 
-Where each text goes: `index` writes its summary to standard error and nothing to standard output ([X2](../ground-rules/output-streams.md)). `problems` goes to standard error ([X3](../ground-rules/exit-codes.md)). `status` is a query result and goes to standard output.
+Where each text goes: `index` writes its summary to standard error and nothing to standard output ([X2](../ground-rules/output-streams.md)), except with `--json`, when it writes the summary to standard output ([CL48](./json-output.md)). `problems` goes to standard error ([X3](../ground-rules/exit-codes.md)). `status` is a query result and goes to standard output.
 
 ## Rules
 
@@ -60,7 +60,7 @@ projects[0].links[0].project: no project named "ledger"
 
 **`check`, valid.** On a valid configuration with four projects and one shared stack, `workbench check` prints a line holding `4 projects, 1 shared stack`. With `-v` on `templates/config.yml`, it adds three lines, one per reserved section (CL23).
 
-**`index`.** `workbench index` on Acme Shop writes a summary with the six numbers to standard error, and nothing to standard output (CL24, [X2](../ground-rules/output-streams.md)).
+**`index`.** `workbench index` on Acme Shop writes a summary with the six numbers to standard error, and nothing to standard output (CL24, [X2](../ground-rules/output-streams.md)). With `--json` the summary goes to standard output instead (CL48, [json-output](./json-output.md)).
 
 **`status`.** On Acme Shop before the `networks` entry for ledger is added, `workbench status` prints (CL25, CL26):
 
@@ -97,7 +97,7 @@ None. A renderer cannot fail; errors are mapped in [wiring](./wiring.md).
 | `status_prints_warnings_as_subject_and_message` | Unit | `  ledger-api: network `backbone` has no known real name` (CL26) |
 | `status_shows_a_branch_per_project` | Unit | `billing-api  release-2.4  9f2c41d` appears |
 | `status_of_an_empty_store_says_to_index` | Unit | `indexed_at == None`: `Not indexed yet. Run `workbench index`.` (CL27) |
-| [`results_go_to_stdout_and_messages_to_stderr`](../ground-rules/output-streams.md) | Binary | `index` writes its summary to standard error, and nothing to standard output ([X2](../ground-rules/output-streams.md)) |
+| [`results_go_to_stdout_and_messages_to_stderr`](../ground-rules/output-streams.md) | Binary | `index` without `--json` writes its summary to standard error, and nothing to standard output ([X2](../ground-rules/output-streams.md)). With `--json` the summary is on standard output (CL48) |
 
 ## Out of scope (deferred)
 

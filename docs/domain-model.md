@@ -629,7 +629,7 @@ Every value with a rule of its own is a newtype: a struct with one private field
 - **An edge is built from its ends.** `Edge::new` takes `&Node` for the source and the target, so it can check E1 and E2 against their kinds. A store that reads edges back uses `Edge::restore`, which takes the ids and skips E1: what a store holds passed `validate` before it was written ([ADR 0003](./adrs/0003-the-graph-changes-only-on-index.md)). Only stores call `restore`.
 - **A build error names its rule.** A value that breaks a rule gives `DomainError::Rule`, which carries the rule's `RuleId`, as `RuleViolation` does, so a test can check that the right rule refused the value. Text that does not have the form of its value type gives `DomainError::Malformed`, naming the type.
 
-The files, signatures and tests are in the [step 1 plan](./implementation-plan/step-1-domain-types.md).
+The module specs and their build order are in the [spec capability map](./spec/capability-map.md).
 
 ## Storing the model
 

@@ -10,6 +10,10 @@ Consolidates: [capability-map.md](../../capability-map.md) §X, `Cargo.toml`, `r
 
 This module holds the rules that every `workbench` command and every module of the code keeps. It has no code of its own. Its users are the people and agents who write the other modules, and the reviewers who check them. It sets how a command uses standard output, standard error and exit codes, what `index` skips, how indexes and queries share the store, and what the tool never does, such as reach the network. It also sets the rules of the Rust code: the lints, the toolchain, where code goes, which crates may be added, and how a change is tested and committed. When it is done, every other spec can say "the ground rules apply" and repeat none of them, and CI refuses a change that breaks a rule a tool can check.
 
+## Rule tests that run through a later feature
+
+A rule of this module is proven by a test that runs the code of another module. The test is named here and passes once that module is done. X4 needs the file walk of [code-indexing/file-walk](../code-indexing/file-walk.md), X10 needs the parser, X1 needs the UTCP templates of [utcp-manual](../utcp-manual/README.md), and X2, X3 and X10 need the command line wired.
+
 ## Features
 
 | Feature | Covers | Rules | Depends on |
@@ -35,7 +39,7 @@ The GR rules below are standards every module inherits, not features. A feature 
 | GR1 | The crate uses edition `2024` and `rust-version = "1.100.0"`. The toolchain is `channel = "stable"`, `profile = "minimal"`, with components `rustfmt`, `clippy` and `cargo` | CI |
 | GR2 | There is one binary crate. The package is `semantic-workbench`, the binary is `workbench`, and its entry point is `src/main.rs`. There is no `src/lib.rs`, so tests in `tests/` can only run the binary | Review |
 | GR3 | Unit tests sit beside the code they test, in a `#[cfg(test)] mod tests` in the same file | Review |
-| GR4 | `clippy::unwrap_used` and `clippy::panic` are `deny` outside tests. `.clippy.toml` sets `allow-unwrap-in-tests`, `allow-expect-in-tests` and `allow-panic-in-tests` to `true`, so `unwrap`, `expect` and `panic!` are allowed in `#[test]` functions and `#[cfg(test)]` modules. `unsafe_code` is `deny` everywhere, tests included | CI |
+| GR4 | `clippy::unwrap_used`, `clippy::expect_used` and `clippy::panic` are `deny` outside tests. `.clippy.toml` sets `allow-unwrap-in-tests`, `allow-expect-in-tests` and `allow-panic-in-tests` to `true`, so `unwrap`, `expect` and `panic!` are allowed in `#[test]` functions and `#[cfg(test)]` modules. CI denies `expect` outside tests with `clippy::expect_used`. `unsafe_code` is `deny` everywhere, tests included | CI |
 | GR5 | A test may return `()` or `Result<(), Box<dyn std::error::Error>>` | Review |
 | GR6 | `clippy::todo` is `warn`, and CI turns every warning into an error. No `todo!()` is ever merged, not even as a placeholder | CI |
 | GR7 | `missing_docs` and `clippy::missing_docs_in_private_items` are `warn`. Every item outside `#[cfg(test)]` has a doc comment | CI |
@@ -71,16 +75,16 @@ In `Cargo.toml` now:
 | Crate | Reason |
 |---|---|
 | `thiserror` (`2.0.21`) | Error types |
-| `blake3` (`1.8.8`) | Node ids and content hashes |
 
 Proposed, each added when first needed (GR20):
 
 | Crate | Used for |
 |---|---|
+| `blake3` (`1.8.x`) | Node ids and content hashes. Added by the first change that computes ids. Its licence needs `Apache-2.0`, which GR14 already allows |
 | `serde` with `derive`, `serde_json` | The configuration model, the result of every query, `--json` and the UTCP manual |
 | A maintained YAML crate for `serde`, such as `serde_yaml_ng` | Reading YAML. `serde_yaml` itself is no longer maintained |
 | `toml` | Reading `pyproject.toml` |
-| `ignore` and `globset` | Walking a project by `.gitignore` rules, and `exclude` patterns |
+| `ignore` and `globset` | Walking a project by its own `.gitignore` files ([X4](./file-selection-and-failures.md)), and `exclude` patterns |
 | `tree-sitter` and `tree-sitter-python` | Parsing Python |
 | `assert_cmd` and `tempfile`, as dev-dependencies | Tests that run the binary |
 | `sqlx` with SQLite | The SQLite store. `sqlx` is asynchronous, so the store port and every use case are `async` |
@@ -195,7 +199,7 @@ The snippet shows the style only. The rules of `Name` belong to the `graph-model
 - **Unit tests** sit beside the code in `#[cfg(test)]` modules (GR3). There is no `src/lib.rs`, so only they can reach private code.
 - **Binary tests** sit in `tests/` and run `workbench` as a process with `assert_cmd`, on a copy of `tests/fixtures/acme/` in a temporary folder made with `tempfile`. Every X rule enforced by Command is proven here.
 - **Store tests** are generic over `S: GraphStore` and run on `MemoryStore` and on SQLite alike. X5 and the format check are proven here, and X5 again in the binary tests.
-- **Fixtures.** Two forms of the Acme Shop workspace: `fixtures::acme()`, a `Graph` value compiled only for tests, and `tests/fixtures/acme/`, the workspace as files. Indexing the files gives the value.
+- **Fixtures.** Two forms of the Acme Shop workspace: `fixtures::acme()`, a `Graph` value compiled only for tests and used to test queries through `MemoryStore`, and `tests/fixtures/acme/`, the workspace as files: the configuration, the three compose files, the `pyproject.toml` files and the Python source, laid out as in [example-workspace.md](../../example-workspace.md#the-application). Indexing the files gives the value, and a test checks it.
 - **GR rules** enforced by CI are proven by the CI jobs `rust-fmt`, `rust-clippy`, `rust-test`, `rust-deny` and `rust-coverage`, not by tests.
 
 Each test names its level: **unit** (beside the code, `#[cfg(test)]`), **store** (generic over `S: GraphStore`, run on `MemoryStore` and SQLite), **binary** (in `tests/`, runs `workbench`).
@@ -204,7 +208,7 @@ Each test names its level: **unit** (beside the code, `#[cfg(test)]`), **store**
 
 - **Always:** run the three checks before every commit, and `cargo deny check` when `Cargo.toml` or `Cargo.lock` changes; review each new crate for network I/O; give every item outside `#[cfg(test)]` a doc comment and every public type `Debug`; send results to standard output and everything else to standard error; exit `0`, `1` or `2` only; open the store read-only outside `index`; keep unit tests beside the code; write commit messages in Conventional Commits form.
 - **Ask first:** a new crate in `Cargo.toml`; a licence added to `deny.toml`; a new rule id; a change to a stored format or to how ids are encoded; a change to CI, in `.github/workflows/ci.yml`.
-- **Never:** `unwrap`, `expect` or `panic!` outside tests; `unsafe` or `todo!()` anywhere; a `src/lib.rs`; a network call or telemetry in Release 1; a query or UTCP tool that writes to the store; a merge with a red CI job; an AI attribution trailer in a commit message.
+- **Never:** `unwrap`, `expect` or `panic!` outside tests (CI denies them with `clippy::unwrap_used`, `clippy::expect_used` and `clippy::panic`); `unsafe` or `todo!()` anywhere; a `src/lib.rs`; a network call or telemetry in Release 1; a query or UTCP tool that writes to the store; a merge with a red CI job; an AI attribution trailer in a commit message.
 
 ### Success criteria
 

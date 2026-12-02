@@ -39,6 +39,7 @@ missing_docs_in_private_items = "warn"
 panic = "deny"
 todo = "warn"
 unwrap_used = "deny"
+expect_used = "deny"
 
 [lints.rust]
 missing_debug_implementations = "warn"

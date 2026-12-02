@@ -23,19 +23,19 @@ AI tools reach the graph through the command line, not an MCP server. Claude Cod
 
 **Out of scope:** everything under Release 2, Release 3 and Later.
 
-**Build order.** Each step leaves something that can be tested on its own. The steps say what is delivered in what order. The [implementation plan](./implementation-plan/00-overview.md) cuts them into slices that several developers can build at once.
+**Build order.** Each step leaves something that can be tested on its own. The steps say what is delivered in what order. The module specs and their build order are in the [spec capability map](./spec/capability-map.md).
 
-| Step | Delivers | Capabilities | Plan |
+| Step | Delivers | Capabilities | Spec |
 |---|---|---|---|
 | 1 | Domain types: identity, nodes, edges, file records, unresolved references | G1 to G8 | specified in [domain-model.md](./domain-model.md) |
-| 2 | Configuration: load, validate, what `init` writes, and linking the shared skills | C1 to C10, K1 to K3 | [step 2](./implementation-plan/step-2-configuration.md) |
+| 2 | Configuration: load, validate, what `init` writes, and linking the shared skills | C1 to C10, K1 to K3 | [configuration spec](./spec/configuration/README.md) |
 | 3 | SQLite store behind one port | S1 to S3 | specified in [storage-model.md](./storage-model.md) |
-| 4 | Workspace indexing: projects, binaries, local dependencies, compose, networks, links | W1 to W9, W13, G10 | [step 4](./implementation-plan/step-4-workspace-indexing.md) |
-| 5 | Python parsing and reference resolution, within and across projects | I1 to I6, I10 | [step 5](./implementation-plan/step-5-python-parsing.md) |
+| 4 | Workspace indexing: projects, binaries, local dependencies, compose, networks, links | W1 to W9, W13, G10 | [workspace-indexing spec](./spec/workspace-indexing/README.md) |
+| 5 | Python parsing and reference resolution, within and across projects | I1 to I6, I10 | [code-indexing spec](./spec/code-indexing/README.md) |
 | 5b | All of Python, plain binaries and FastAPI: types and text carried through calls, route paths, HTTP calls matched to routes, messages matched to topics and queues, `argparse` commands and the compose and Dockerfile commands that run them, pytest, reach | C14, C15, I14 to I18, I20 to I23, W11, W14 to W16, G11, G12 | [python-parsing.md](./python-parsing.md#plan) |
-| 6 | Queries: explore, node, search, callers, callees, impact, neighbours, files, dependencies, status | Q1 to Q7, Q10 to Q14 | [step 6](./implementation-plan/step-6-queries.md) |
-| 7 | Command line and installation | U1 to U8, U11 | [step 7](./implementation-plan/step-7-command-line.md) |
-| 8 | UTCP manual: the graph tools as call templates over the CLI, the `developer-support` tool set | M1 to M3, M5, M6, reworded for UTCP | [step 8](./implementation-plan/step-8-utcp-manual.md), to be rewritten |
+| 6 | Queries: explore, node, search, callers, callees, impact, neighbours, files, dependencies, status | Q1 to Q7, Q10 to Q14 | [queries spec](./spec/queries/README.md) |
+| 7 | Command line and installation | U1 to U8, U11 | [command-line spec](./spec/command-line/README.md) |
+| 8 | UTCP manual: the graph tools as call templates over the CLI, the `developer-support` tool set | M1 to M3, M5, M6, reworded for UTCP | [utcp-manual spec](./spec/utcp-manual/README.md), to be rewritten |
 
 Step 4 comes before step 5 on purpose. The workspace layer needs no parser, so the configuration, the store and the workspace indexer can be proven on real workspaces before any code is parsed.
 

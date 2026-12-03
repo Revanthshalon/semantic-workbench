@@ -2879,7 +2879,7 @@
   {
    "code": "http_call_without_link",
    "subject": "21e04330c4d5d00a",
-   "message": "ledger.clients.fetch_invoice calls GET /v1/invoices/{invoice_id}, served by binary api of billing-api, and ledger-api declares no http link to a service that runs it; add {service: api, stack: billing-api, via: http, binary: api} to the links of ledger-api."
+   "message": "\"ledger.clients.fetch_invoice\" calls GET \"/v1/invoices/{invoice_id}\", served by binary \"api\" of \"billing-api\", and \"ledger-api\" declares no http link to a service that runs it: add {service: api, stack: billing-api, via: http, binary: api} to the links of \"ledger-api\""
   }
  ]
 }

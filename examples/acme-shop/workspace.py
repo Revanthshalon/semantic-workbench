@@ -14,6 +14,7 @@ from ids import node_id, content_hash  # noqa: E402
 SRC = os.path.join(ROOT, "src")
 WS_DIR = os.path.join(SRC, "workspace")
 MTIME_NS = 1795478400000000000
+INDEXED_AT_NS = 1795478460000000000  # one minute after mtime, so no file is racy
 
 
 # ---------- file helpers ----------
@@ -136,7 +137,7 @@ for pid, bname, entry, data in BINARIES:
     # Every entry file gets a record. Code indexing replaces the Python ones with its parsed records.
     lang = "typescript" if entry.endswith(".ts") else "python"
     files.append({"project": pid, "path": entry, "content_hash": content_hash(raw),
-                  "size": len(raw), "mtime": MTIME_NS, "language": lang,
+                  "size": len(raw), "mtime": MTIME_NS, "indexed_at": INDEXED_AT_NS, "language": lang,
                   "status": {"type": "grammar_unavailable"}})
 
 # Stacks
@@ -222,9 +223,8 @@ add_edge(B[("ledger-api", "consumer")], T, "subscribes", "declared")
 warnings = [{
     "code": "stack_named_after_folder",
     "subject": S["billing-api"],
-    "message": "Stack billing-api takes its Compose name from the folder of "
-               "../billing-api/docker-compose.yml, and web-app's link names it; "
-               "add a name to that compose file or the configuration.",
+    "message": 'stack "billing-api" takes its name from the folder of "../billing-api/docker-compose.yml", '
+               'and a link of project "web-app" names it: add a name to that file or to the configuration',
 }]
 
 checkouts = [{"project": pid, "head": {"commit": content_hash(pid.encode())[:40], "branch": "main"}}

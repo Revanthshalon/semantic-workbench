@@ -36,7 +36,7 @@ pub fn match_commands(graph: &Graph, services: &[ServiceProgram]) -> CommandOutp
 | CM3 | The command words are `Program::command_words`, as [WE10](../workspace-indexing/service-command-line.md) gives them | Indexer |
 | CM4 | The command words are matched against the paths of the `Command` nodes in the binary's entry file: a command matches when its path is a non-empty prefix of the words, and the longest matching path wins | Indexer |
 | CM5 | A match gives one `Invokes` edge from the service to the command, with data `words` (the command words as written), no site, the provenance of the command line (`Compose` or `Dockerfile`) and `resolved_by: CommandMatch` | Indexer |
-| CM6 | Command words that match no command raise one `CommandNotFound` warning with the service as subject. Its message is `Service <service> runs command words <words>, which name no command of binary <binary>.`, the words joined by spaces | Indexer |
+| CM6 | Command words that match no command raise one `CommandNotFound` warning with the service as subject. Its message is `service "<service>" runs command words "<words>", which name no command of binary "<binary>"`, the words joined by spaces | Indexer |
 | CM7 | A service that runs the program with no command words, or whose binary's entry has no `Command` nodes, gets no `Invokes` edge and no warning: it runs the binary as a whole | Indexer |
 
 ## Behaviour
@@ -71,7 +71,7 @@ None.
 | `rule_cm4_longest_path_wins` | Unit | Commands `db` and `db migrate`, words `db migrate up`: `db migrate` |
 | `rule_cm5_invokes_edge_data` | Unit | `words == ["run"]`, provenance `Compose`, `CommandMatch`, no site |
 | `rule_cm5_dockerfile_provenance` | Unit | A command line from a Dockerfile gives provenance `Dockerfile` |
-| `rule_cm6_unknown_command_word_warns` | Unit | One `CommandNotFound` with the message above |
+| `rule_cm6_unknown_command_word_warns` | Unit | One `CommandNotFound`, whose message is exactly the text above, for service `api` with words `serve --fast` and binary `app`: `service "api" runs command words "serve --fast", which name no command of binary "app"` |
 | `rule_cm7_no_words_no_edge` | Unit | `python -m billing.worker` gives no edge and no warning |
 | `acme_invokes` | Unit | Exactly one `Invokes` edge, from `consumer` to `ledger-consumer run` |
 

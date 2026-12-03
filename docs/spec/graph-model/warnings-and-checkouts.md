@@ -61,6 +61,7 @@ A warning's `message` is built from one template, written with `<name>` for a pl
 | `HttpCallWithoutLink` | `"<caller>" calls <METHOD> "<full path>", served by binary "<binary>" of "<project>", and "<caller project>" declares no http link to a service that runs it: add <links> to the links of "<caller project>"`. `<links>` is `{service: <service>, stack: <stack>, via: http, binary: <binary>}` for each service that runs the binary, joined by `, ` |
 | `MessageWithoutLink` | A send: `"<caller>" sends to "<name>", which "<project>" declares no link for: add <link> to the links of "<project>"`. A receive: `"<caller>" receives from "<name>", which "<project>" declares no link for: add <link> to the links of "<project>"`. `<link>` is `{service: <broker>, via: <via>, name: <name>, role: <role>, binary: <binary>}` with `role` `publish` for a send and `subscribe` for a receive, when the name matches a declared topic or queue; otherwise `a link with via "<via>", name "<name>" and role "<role>"` |
 | `DockerfileUnreadable` | `cannot read Dockerfile "<path>" of service "<service>": <reason>`, `<reason>` being `missing` or `not UTF-8` |
+| `CommandNotFound` | `service "<service>" runs command words "<words>", which name no command of binary "<binary>"`, the words joined by spaces |
 | `ProgramUnknown` | `no program found for service "<service>": <reason>`, `<reason>` being one of `unknown build target "<target>"`, `"$" in "<word>"`, `unclosed quote` |
 | `ComposeValueIgnored` | `ignored "<value>" in <field> of service "<service>": variables are not expanded` |
 

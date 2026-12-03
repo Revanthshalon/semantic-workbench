@@ -7,7 +7,7 @@ Depends on: [store-port](./store-port.md), [memory-store](./memory-store.md)
 
 ## Objective
 
-These reads give what stage 2 computed about a node: its inferred type, the roots that reach it or that it reaches, a route's full paths, the HTTP calls and messages that matched no single target, and the payloads of a topic or a class. `node` and `impact` show them. When this feature is done, each read below answers as described on both stores.
+These reads give what stage 2 computed about a node: its inferred type, the reach roots that reach it or that it reaches, a route's full paths, the HTTP calls and messages that matched no single target, and the payloads of a topic or a class. `node` and `impact` show them. When this feature is done, each read below answers as described on both stores.
 
 ## Interface
 
@@ -25,8 +25,8 @@ fn payloads(&self, of: &NodeId) -> Result<Vec<MessagePayload>, StoreError>;
 | Operation | Returns | Served by |
 |---|---|---|
 | `inferred_type(node)` | The inferred type of a parameter, a function's return, a field or a name, or `None` | The primary key of `inferred_types` |
-| `reached_by(node)` | Every root that reaches the node | The primary key of `reach` |
-| `reached_from(root)` | Every node the root reaches | `reach_root` |
+| `reached_by(node)` | Every reach root that reaches the node | The primary key of `reach` |
+| `reached_from(root)` | Every node the reach root reaches | `reach_root` |
 | `route_paths(route)` | Every route path of the route, each with its binary, method, full path, `uses_defaults`, tags and providers | `route_paths_identity`, `route_path_providers` |
 | `route_paths_provided_by(provider)` | Every route path that lists `provider` among its providers: the route paths a provider runs for, each whole, with all its providers | `route_path_providers_provider` |
 | `unmatched_http_calls(node)` | Every unmatched HTTP call whose `from` is the node | `unmatched_http_calls` |

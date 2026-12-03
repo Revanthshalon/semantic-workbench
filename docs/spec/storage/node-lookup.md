@@ -32,7 +32,7 @@ None.
 
 ## Behaviour
 
-**One node.** `node(cf04ba99fe901113)` on the seeded Acme Shop gives the workspace node. An id that no node has gives `Ok(None)`, not an error.
+**One node.** `node(cf04ba99fe901113)` on the seeded Acme Shop gives the containment root. An id that no node has gives `Ok(None)`, not an error.
 
 **Naming a node.** `nodes_named(Some(&Scope::Project(shared-api)), "shared_api.models.Invoice")` gives Class `Invoice`. `nodes_named(None, "api")` gives every node whose qualified name is `api`: the two `api` services, in stacks `billing-api` and `ledger`, and the `api` binaries. Choosing among them is the `queries` module's ([node-ref](../queries/node-ref.md)).
 
@@ -48,7 +48,7 @@ None beyond the reads' common errors in [store-port](./store-port.md#errors).
 
 | Test | Level | Asserts |
 |---|---|---|
-| `node_by_id_finds_the_root` | Store | On the seeded `acme()`, `node(cf04ba99fe901113)` is the workspace node |
+| `node_by_id_finds_the_root` | Store | On the seeded `acme()`, `node(cf04ba99fe901113)` is the containment root |
 | `node_by_unknown_id_is_none` | Store | `node(0000000000000000)` is `Ok(None)` |
 | `nodes_named_in_a_scope` | Store | `nodes_named(Some(Project(shared-api)), "shared_api.models.Invoice")` is exactly Class `Invoice` |
 | `nodes_named_in_any_scope` | Store | `nodes_named(None, "api")` holds Service `api` of stack `billing-api` and Service `api` of stack `ledger` |

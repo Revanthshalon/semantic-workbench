@@ -17,6 +17,7 @@ from ids import node_id, reference_id, content_hash  # noqa: E402
 
 PROJECTS = ["shared-api", "billing-api", "ledger-api"]
 MTIME_NS = 1795478400000000000
+INDEXED_AT_NS = 1795478460000000000  # one minute after mtime, so no file is racy
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace", "websocket"}
 BUILTIN_NAMES = set(dir(builtins)) | {"None"}
 
@@ -1019,7 +1020,7 @@ def main():
                 n.pop("_class", None)
             OUT["nodes"].extend(r.nodes)
             OUT["files"].append({"project": pid, "path": path, "content_hash": content_hash(raw), "size": len(raw),
-                                 "mtime": MTIME_NS, "language": "python", "status": {"type": "parsed"}})
+                                 "mtime": MTIME_NS, "indexed_at": INDEXED_AT_NS, "language": "python", "status": {"type": "parsed"}})
 
     # ---- self-check ----
     ids = [n["id"] for n in OUT["nodes"]]

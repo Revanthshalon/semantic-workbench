@@ -73,6 +73,8 @@ pub enum IndexError {
     Files(FilesError),
     /// The built layer breaks a Graph rule.
     Invalid(Vec<RuleViolation>),
+    /// `index --project <id>` names no configured project. Raised by `run_index` ([CL55](../command-line/wiring.md#rules)), not by `run`.
+    UnknownProject { id: ProjectId, known: Vec<ProjectId> },
     Domain(DomainError),
     Store(StoreError),
 }
@@ -127,6 +129,7 @@ impl<F: Files, G: Git> IndexWorkspace<F, G> {
 | The built layer breaks a Graph rule | `IndexError::Invalid(Vec<RuleViolation>)` | `1` |
 | Another index is running | Raised by `begin_index`, which `command-line` calls before `run` ([one-index-at-a-time](../ground-rules/one-index-at-a-time.md)); `run` returns `IndexError::Store` only for a failed write | `1` |
 | A file cannot be read, other than a missing entry or Dockerfile | `IndexError::Files(FilesError)` | `1` |
+| `index --project` names no configured project | `IndexError::UnknownProject { id, known }`, raised by `run_index` ([CL55](../command-line/wiring.md#rules)) | `1` |
 
 Texts. The command line prints an error on standard error ([exit-codes](../ground-rules/exit-codes.md)).
 
@@ -138,6 +141,7 @@ Texts. The command line prints an error on standard error ([exit-codes](../groun
 | `IndexError::Compose(error)` | the text of the `ComposeError` ([compose-files](./compose-files.md#errors)) |
 | `IndexError::Files(error)` | the text of the `FilesError`, below |
 | `IndexError::Invalid(violations)` | one line per violation, `rule <rule id>: <message>`, joined by `\n` |
+| `IndexError::UnknownProject { id, known }` | `no project named "<id>"`, a colon, and `projects are ` followed by every id of `known` in double quotes, joined by `, ` |
 | `IndexError::Domain(error)` | the text of the `DomainError` |
 | `IndexError::Store(error)` | the text of the `StoreError` ([store-port](../storage/store-port.md)) |
 | `FilesError::NotFound { path }` | `"<path>" does not exist` |

@@ -62,7 +62,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 
 **Acme Shop examples.**
 
-- The workspace node: `scope_type` `workspace`, `scope_name` `NULL`, and `path` and the four span columns `NULL`, since it is declared.
+- The containment root: `scope_type` `workspace`, `scope_name` `NULL`, and `path` and the four span columns `NULL`, since it is declared.
 - Billing's route `GET /{invoice_id}`: `route_method` `get`, `route_path` `/{=invoice_id}`. Its route path's `full_path` is `/v1/invoices/{invoice_id}`, which is a record's text, not a template ([analysis-records](../graph-model/analysis-records.md)).
 - An `Imports` edge from billing's `worker.py`: `provenance` `tree_sitter`, `resolved_by` `cross_project`, `import_type_only` `0`, and a site of three columns.
 - The fixture's file records: `mtime` `1795478400000000000` and `indexed_at` `1795478460000000000`, one minute later, so no fixture file is racy.
@@ -81,7 +81,7 @@ This feature says how each domain value is written into a SQLite column, and rea
 
 | Test | Level | Asserts |
 |---|---|---|
-| `node_id_column_is_16_lowercase_hex` | Unit | The workspace node's id is written `cf04ba99fe901113` (ST5) |
+| `node_id_column_is_16_lowercase_hex` | Unit | The containment root's id is written `cf04ba99fe901113` (ST5) |
 | `bad_id_column_is_an_error` | Unit | Reading `CF04BA99FE901113` gives `StoreError::Domain` (ST5) |
 | `names_round_trip_through_their_columns` | Unit | Every `NodeKindName`, `EdgeKindName`, `Resolution`, provenance, `WarningCode`, `HttpMethod` and `Language` value reads back from its column equal (ST6) |
 | `unknown_name_is_an_error` | Unit | Reading `kind` `gadget` gives `StoreError::Row`, whose message starts `bad row in "nodes": ` (ST6) |

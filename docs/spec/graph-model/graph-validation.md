@@ -73,7 +73,7 @@ A `Contains` edge is checked whenever one of its ends is a workspace node.
 
 | Child | Its one parent |
 |---|---|
-| `Workspace` | none; it is the root |
+| `Workspace` | none; it is the containment root |
 | `Project`, `Stack` | `Workspace` |
 | `Network` | `Workspace` when its real name is known, else the `Stack` it was read from |
 | `Binary`, `File` | The `Project` in the node's scope |
@@ -128,7 +128,7 @@ The workspace layer of Acme Shop, built by hand through the constructors, passes
 | `Queue` | 0 | | `Subscribes` | 1 |
 | **Total** | **27** | | **Total** | **54** |
 
-The five `File` nodes are the binaries' entry files, each with a file record. `EntryPoint` needs them as targets. There are 26 `Contains` edges because every node but the root has one parent. `web-app`'s entry file `projects/admin/src/main.ts` is TypeScript, which is not parsed in Release 1: it still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target.
+The five `File` nodes are the binaries' entry files, each with a file record. `EntryPoint` needs them as targets. There are 26 `Contains` edges because every node but the containment root has one parent. `web-app`'s entry file `projects/admin/src/main.ts` is TypeScript, which is not parsed in Release 1: it still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target.
 
 The walk. "I am renaming a field on `Invoice` in `shared-api`. What breaks?"
 

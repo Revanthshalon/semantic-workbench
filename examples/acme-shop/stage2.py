@@ -834,13 +834,13 @@ for cs in s1["call_sites"]:
             linked, _ = http_links(ctx)
             if not (SERVICES_RUNNING[b] & linked):
                 WARNINGS.append({"code": "http_call_without_link", "subject": ctx,
-                                 "message": f"{qn(ctx)} calls {method.upper()} {rp['full_path']}, served by binary "
-                                            f"{NODES[b]['name']} of {project_of(b)}, and {project_of(ctx)} declares no "
-                                            f"http link to a service that runs it; add "
+                                 "message": f'"{qn(ctx)}" calls {method.upper()} "{rp['full_path']}", served by binary '
+                                            f'"{NODES[b]['name']}" of "{project_of(b)}", and "{project_of(ctx)}" declares no '
+                                            f'http link to a service that runs it: add '
                                             + ", ".join("{service: %s, stack: %s, via: http, binary: %s}" % (
                                                 NODES[sv]["name"], NODES[sv]["scope"]["name"], NODES[b]["name"])
                                                 for sv in sorted(SERVICES_RUNNING[b]))
-                                            + f" to the links of {project_of(ctx)}."})
+                                            + f' to the links of "{project_of(ctx)}"'})
     else:
         UNMATCHED_HTTP.append({"from": ctx, "site": cs["site"], "method": method, "path": path,
                                "candidates": routes})

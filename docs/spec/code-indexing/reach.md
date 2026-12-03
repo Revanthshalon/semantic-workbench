@@ -7,7 +7,7 @@ Depends on: [http-call-matching](./http-call-matching.md), [stub-files](./stub-f
 
 ## Objective
 
-Reach says which roots may run each code node: which binaries, which modules named in a command, and which test files. Stage 2e walks from each root over the resolved edges that mean "may run", and records each node it meets. `node` shows `reached by`, `files --unreached` lists files no root reaches, and `impact` says which binaries run each step. "Unreached" means not reached through resolved edges, so it is a hint, never proof that code is dead (ADR 0013). When it is done, Acme Shop has exactly 197 reach records, and billing's handler `get_invoice` is reached by ledger's `api` through its `Requests` edge.
+Reach says which reach roots may run each code node: which binaries, which modules named in a command, and which test files. Stage 2e walks from each reach root over the resolved edges that mean "may run", and records each node it meets. `node` shows `reached by`, `files --unreached` lists files no reach root reaches, and `impact` says which binaries run each step. "Unreached" means not reached through resolved edges, so it is a hint, never proof that code is dead (ADR 0013). When it is done, Acme Shop has exactly 197 reach records, and billing's handler `get_invoice` is reached by ledger's `api` through its `Requests` edge.
 
 ## Interface
 
@@ -28,7 +28,7 @@ Roots:
 | `Module(f)` | The `File` `f` of a module named in a string: a service's command line (`uvicorn billing.api:app`, `python -m ledger.consumer`), a FastAPI binary's `app`, a `uvicorn.run("billing.api:app")` call |
 | `Test(f)` | A test file `f` ([PT1](./pytest-fixtures.md)), and each test function ([PT2](./pytest-fixtures.md)) and fixture in it |
 
-Edges followed, from a root outwards:
+Edges followed, from a reach root outwards:
 
 | Edge | Why it means "may run" |
 |---|---|

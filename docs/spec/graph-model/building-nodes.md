@@ -7,7 +7,7 @@ Depends on: [node-identity](./node-identity.md), [node-kinds](./node-kinds.md), 
 
 ## Objective
 
-This feature defines `Node` and the only ways to build one: from a parsed file, from the configuration, as a binary of a project, or as the workspace root. Each constructor computes the id and checks every node rule that a single node can break, so a node that exists is a valid node. A node has no public field and no setter: a changed node is a new node, since its id depends on its fields. When it is done, `Node::parsed`, `Node::declared`, `Node::binary` and `Node::workspace` exist, each checks the rules listed below, and a `Binary` cannot be given to `Node::declared`, because its input type has no such kind.
+This feature defines `Node` and the only ways to build one: from a parsed file, from the configuration, as a binary of a project, or as the containment root. Each constructor computes the id and checks every node rule that a single node can break, so a node that exists is a valid node. A node has no public field and no setter: a changed node is a new node, since its id depends on its fields. When it is done, `Node::parsed`, `Node::declared`, `Node::binary` and `Node::workspace` exist, each checks the rules listed below, and a `Binary` cannot be given to `Node::declared`, because its input type has no such kind.
 
 ## Interface
 
@@ -58,7 +58,7 @@ impl Node {
     /// A binary needs its project's language to check its framework (N9).
     /// Scope is `Project(project)` and the qualified name is the binary's name.
     pub fn binary(input: BinaryNode, project_language: Language) -> Result<Self, DomainError>;
-    /// The root node: qualified name `workspace`, display name `folder`.
+    /// The containment root: qualified name `workspace`, display name `folder`.
     pub fn workspace(folder: Name) -> Self;
     /// For stores reading rows back. Keeps the stored id (skips N2 and N5) and skips N9
     /// (no language is stored). Still checks N3, N4 and N10.
@@ -99,7 +99,7 @@ The constructors check rules owned by other features:
 - `Node::parsed` builds a node read from a file: a code node from a source file in a `Language`, or a `Stack`, `Service`, `ExternalService` or `Network` from a compose file. Its origin is `Parsed { path, span }`, and its ordinal is hashed into its id.
 - `Node::declared` builds a node that exists because the configuration says so. Its origin is `Declared` and its ordinal is `0`. Its `kind` is a `DeclaredKind`, which has no `Binary`: a binary built here could skip the check of its framework against its project's language (N9), so the mistake does not compile. It has no code kind either, so a declared code node (N4) does not compile, and no role, so N10 cannot be broken. It has no `Workspace`: the root comes only from `Node::workspace`. The one rule `Node::declared` checks at runtime is N3.
 - `Node::binary` builds a `Binary` node. Its scope is `Project(project)`, its qualified name is the binary's name, and its origin is `Declared`. It checks the framework in `data` against `project_language`, and does not store the language.
-- `Node::workspace` builds the root. Its qualified name is always `workspace` and its display name is the folder name, so its id is `cf04ba99fe901113` whatever the folder is called. It cannot fail.
+- `Node::workspace` builds the containment root. Its qualified name is always `workspace` and its display name is the folder name, so its id is `cf04ba99fe901113` whatever the folder is called. It cannot fail.
 - `Node::restore` is for stores only. It keeps the `id` it is given, and does not compute or check it against the fields (N2, N5 skipped). It does not check a `Binary`'s framework or a code kind's language (N9 skipped), since a store holds no language. It still checks N3, N4 and N10, and it accepts a `Binary`. A store keeps no ordinal column.
 - A rule broken by the input gives `DomainError::Rule` naming that rule. For example, `Node::declared` with a `Service` in a `Project` scope gives `Rule { rule: N3, .. }`.
 

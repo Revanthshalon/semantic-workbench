@@ -46,7 +46,7 @@ Everything here is public from `crate::domain`, unless it is marked `pub(crate)`
 
 ### The shape: one tree, many cross-links
 
-The graph has one root, the workspace node. Everything else hangs below it through `Contains` edges, so every node can be reached from the root and every node has exactly one parent.
+The graph has one containment root, the `Workspace` node. Everything else hangs below it through `Contains` edges, so every node can be reached from the containment root and every node has exactly one parent.
 
 ```
 Workspace
@@ -153,7 +153,7 @@ Each query works only if the model keeps certain rules.
 | Workspace edges have rules about what they connect | Why: A `Joins` edge from a function to a network is a bug |
 | Topics, queues and links are never created from code | Why: A name in code can be a typo or another environment's topic. What the code shows is matched against what the configuration declares |
 | Source code | The graph stores where a node is, not its source. A query reads the source from the file through the node's span, and marks a file that has changed since the last index |
-| The root node's name | The qualified name is always `workspace`, so the id is the same on every machine. The folder name is only the display name |
+| The containment root's name | The qualified name is always `workspace`, so the id is the same on every machine. The folder name is only the display name |
 | A network whose real name is unknown | It has a `Stack` scope and sits below its stack, since the configuration treats it as private to the stack |
 | `Uses` for a project's own stack | A project gets a `Uses` edge to its own stack as well as to each shared stack that lists it |
 | A binary's entry file in a language that is not parsed yet | The file still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target. `web-app` needs this in Release 1 |

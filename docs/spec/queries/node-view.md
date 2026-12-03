@@ -22,6 +22,7 @@ pub struct NodeView {
 pub struct FileView { pub file: FileRef, pub start_line: u32, pub lines: Vec<String>, pub state: SourceState, pub nodes: Vec<Location> }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NodeDetails {
     Code { reached_by: Vec<Root>, inferred: Option<InferredType> },
     Function { reached_by: Vec<Root>, inferred_return: Option<InferredType>, http_calls: Vec<HttpCall>, messages: Vec<MessageUse> },
@@ -34,23 +35,24 @@ pub enum NodeDetails {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum HttpCall {
     Matched { route: Location, path: String, site: Site },
     Unmatched { path: String, site: Site, candidates: Vec<Location> },
 }
 
-pub async fn node_details<S: GraphStore>(store: &S, node: &Node) -> Result<NodeDetails, QueryError>;
+pub fn node_details<S: GraphStore>(store: &S, node: &Node) -> Result<NodeDetails, QueryError>;
 
-pub async fn node<S: GraphStore, F: Files>(
+pub fn node<S: GraphStore, F: Files>(
     ctx: &QueryContext<S, F>, node: &NodeRef, with_source: bool,
 ) -> Result<Answer<NodeView>, QueryError>;
 
-pub async fn file<S: GraphStore, F: Files>(
+pub fn file<S: GraphStore, F: Files>(
     ctx: &QueryContext<S, F>, file: &FileRef, offset: Option<u32>, limit: Option<u32>,
 ) -> Result<Answer<FileView>, QueryError>;
 ```
 
-`NodeDetails` has no `None` variant ([graph-model's enum rules](../graph-model/README.md#how-the-types-are-written)); a kind with nothing more to show gets `Plain`. `Root`, `InferredType` and `RoutePath` are [analysis-records](../graph-model/analysis-records.md)'; `Framework` and `FrameworkSource` are [node-data](../graph-model/node-data.md)'s. The stage 2 reads are [reading-analysis](../storage/reading-analysis.md)'s. `file`'s `offset` is a 1-based line number, default 1, minimum 1 ([QY56](./budgets.md#rules)); its `limit` is 2,000 lines by default, 1 to 2,000 ([budgets](./budgets.md)).
+Every list in `NodeDetails` is sorted as [QY3](./query-results.md#rules) says: nodes, locations and roots in location order, `paths` by full path, `options` in byte order, `http_calls` by site. `NodeDetails` has no `None` variant ([graph-model's enum rules](../graph-model/README.md#how-the-types-are-written)); a kind with nothing more to show gets `Plain`. `Root`, `InferredType` and `RoutePath` are [analysis-records](../graph-model/analysis-records.md)'; `Framework` and `FrameworkSource` are [node-data](../graph-model/node-data.md)'s. The stage 2 reads are [reading-analysis](../storage/reading-analysis.md)'s. `file`'s `offset` is a 1-based line number, default 1, minimum 1 ([QY56](./budgets.md#rules)); its `limit` is 2,000 lines by default, 1 to 2,000 ([budgets](./budgets.md)).
 
 ## Rules
 
@@ -127,4 +129,3 @@ pub async fn file<S: GraphStore, F: Files>(
 | Whether a node view's direct callers and callees have a limit, and which | QY24 on a node with many callers |
 | Which variant a `Method` gets (`Function` or `Code`), and which a `Class` gets | `details` for methods and classes |
 | Whether `file`'s view is cut by `explore`'s per-file character budget as well as by lines | `file` on long lines |
-| The order of `nodes` in a `FileView`, and of each list inside `NodeDetails` | QY3 for this feature |

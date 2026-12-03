@@ -26,7 +26,7 @@ pub struct Manifest {
 }
 
 /// Why a manifest could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]   // and `Display`, `Error`: text open
+#[derive(Debug, Clone, PartialEq, Eq)]   // and `Display`, `Error`: text under Errors
 pub enum ManifestError {
     /// The text is not valid TOML. `message` is the TOML reader's message.
     Syntax { message: String },
@@ -77,7 +77,12 @@ gives `local_paths == [("../shared-api", Build)]` (WM2). With `src/billing/__ini
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| The text is not valid TOML | `ManifestError::Syntax { message }` | `n/a` |
+| The text is not valid TOML | `ManifestError::Syntax { message }`, text below | `n/a` |
+
+| Error | Text |
+|---|---|
+| `ManifestError::Syntax { message }` | `not valid TOML: <message>`, with `<message>` the TOML reader's text |
+| `IndexError::Manifest { path, error }` | `cannot read "<path>": <error text>`, such as `cannot read "../billing-api/pyproject.toml": not valid TOML: <message>` ([index-workspace-layer](./index-workspace-layer.md#errors)) |
 
 ## Success criteria
 
@@ -93,6 +98,7 @@ gives `local_paths == [("../shared-api", Build)]` (WM2). With `src/billing/__ini
 | `import_name_falls_back_to_the_disk_then_the_name` | Unit | With no declared packages, `packages_on_disk` wins; with neither, `acme-tools` gives `acme_tools` |
 | `configured_import_names_win` | Unit | A configured `import_names: [shared]` replaces `shared_api` from the manifest |
 | `broken_toml_is_an_error` | Unit | `ManifestError::Syntax` |
+| `manifest_error_text` | Unit | `ManifestError::Syntax { message: "bad" }` prints exactly `not valid TOML: bad` |
 
 ## Out of scope (deferred)
 
@@ -109,5 +115,4 @@ gives `local_paths == [("../shared-api", Build)]` (WM2). With `src/billing/__ini
 | Which keys count as "the packages the manifest declares" for a uv project, which has no `packages` key of poetry's form? | WM6 |
 | Which name is "the project's name": `[project].name`, else `[tool.poetry].name`? | WM6 |
 | What happens when a uv or poetry project has no `pyproject.toml`: an empty manifest, a warning, or an error? | WM1 |
-| The `Display` text of `ManifestError::Syntax`, and of the error that names the file | `broken_toml_is_an_error` beyond its variant |
 | When the same path appears with two scopes, such as in the main dependencies and a dev group, which scope is kept? | WM2, WM3 |

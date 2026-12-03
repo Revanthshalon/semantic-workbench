@@ -53,11 +53,15 @@ None. The rules are checked by `validate` ([validated-model](./validated-model.m
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| A project that does not exist, or a dependency or link to its own project | `ConfigProblem { rule: Cf6, field: <the referring field>, .. }` | `1` |
-| A binary that does not exist in the project referred to, or a binary name repeated in one project | `ConfigProblem { rule: Cf7, field: <the referring field>, .. }` | `1` |
-| An import name used by two projects | `ConfigProblem { rule: Cf8, field: "projects[i].import_names[j]", .. }`, at the second | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). The field is the referring field.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| A project that does not exist | `ConfigProblem { rule: Cf6, .. }` | `no project named "<id>"` | `1` |
+| A dependency or a link to its own project | `ConfigProblem { rule: Cf6, .. }` | `"<id>" is this project: name another one` | `1` |
+| A binary that does not exist in the project referred to | `ConfigProblem { rule: Cf7, .. }` | `project "<project>" has no binary named "<binary>"` | `1` |
+| A binary name repeated in one project | `ConfigProblem { rule: Cf7, .. }`, at the second `projects[<i>].binaries[<j>].name` | `"<name>" is already a binary of this project` | `1` |
+| An import name used by two projects | `ConfigProblem { rule: Cf8, .. }`, at the second `projects[<i>].import_names[<j>]` | `import name "<name>" is also used by project "<id>"`, `<id>` being the first | `1` |
 
 ## Success criteria
 
@@ -76,6 +80,9 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_cf7_binary_name_twice_is_a_problem` | Unit | Two binaries `api` in one project give exactly one problem, `Cf7` at `projects[0].binaries[1].name` |
 | `same_binary_name_in_two_projects_is_allowed` | Unit | `api` in `billing-api` and in `ledger-api` gives no problem |
 | `rule_cf8_import_name_twice_is_a_problem` | Unit | `shared-api` and `billing-api` both with `import_names: [shared_api]` give exactly one problem, `Cf8` |
+| `rule_cf6_message_text` | Unit | `{project: billing-ap, via: http}` as the first link of the first project prints `projects[0].links[0].project: no project named "billing-ap" (CF6)`; `billing-api` depending on itself prints `projects[0].dependencies.local[0].project: "billing-api" is this project: name another one (CF6)` |
+| `rule_cf7_message_text` | Unit | A link with `binary: relay` in `billing-api` prints `projects[0].links[0].binary: project "billing-api" has no binary named "relay" (CF7)`; two binaries `api` print `projects[0].binaries[1].name: "api" is already a binary of this project (CF7)` |
+| `rule_cf8_message_text` | Unit | `shared-api` and `billing-api` both with `import_names: [shared_api]` print `projects[1].import_names[0]: import name "shared_api" is also used by project "shared-api" (CF8)` |
 
 ## Out of scope (deferred)
 

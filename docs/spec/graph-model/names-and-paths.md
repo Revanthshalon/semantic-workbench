@@ -24,7 +24,7 @@ Small types that check their own content. Each is refused at build time when its
 
 ```rust
 // name.rs. Each: parse(&str) -> Result<Self, DomainError>, as_str(&self) -> &str, Display,
-// and #[serde(try_from = "String", into = "String")]. No Deref, no From<String>.
+// and #[serde(try_from = "String", into = "String")], which also serialises it as a plain JSON string. No Deref, no From<String>.
 pub struct ProjectId(String);       // kebab-case: [a-z0-9]+(-[a-z0-9]+)*
 pub struct ComposeName(String);     // [a-z0-9][a-z0-9_-]*
 pub struct Name(String);            // not empty (N1, L2)
@@ -32,7 +32,8 @@ pub struct QualifiedName(String);   // not empty (N1)
 pub struct CommitId(String);        // 40 lowercase hex
 
 // path.rs
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(into = "String")]   // the `/`-separated text
 pub struct RelPath(String);         // relative, '/', not empty, no '.' segments, '..' only at the start
 impl RelPath {
     pub fn parse(s: &str) -> Result<Self, DomainError>;

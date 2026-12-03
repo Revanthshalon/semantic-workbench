@@ -37,13 +37,14 @@ impl Platform {
 impl FromStr for Platform { type Err = UnknownPlatform; /* ... */ }
 
 /// Text that names no platform. Proposed: no source names the error type of `FromStr`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown platform \"{0}\": use \"claude\" or \"copilot\"")]
 pub struct UnknownPlatform(pub String);
 
 /// What one run of `link_skills` did, one path per link it considered.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LinkReport {
-    /// Links made by this run.
+    /// Links made by this run. Every path in the report is relative to the workspace root, with `/` separators.
     pub linked: Vec<PathBuf>,
     /// Links that already pointed to their skill, left as they were.
     pub kept: Vec<PathBuf>,
@@ -55,6 +56,7 @@ pub struct LinkReport {
 #[derive(Debug, thiserror::Error)]
 pub enum SkillsError {
     /// A file system call failed on this path.
+    #[error("cannot link \"{path}\": {source}")]
     Io { path: PathBuf, source: std::io::Error },
 }
 
@@ -126,8 +128,8 @@ Running `link_skills` again is safe as a result of SK21 to SK23: every link from
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| Reading `.workbench/skills/`, creating a platform folder or making a link fails | `SkillsError::Io { path, source }`, naming the path | `n/a` |
-| Text that is not `claude` or `copilot` is parsed as a platform | `UnknownPlatform`, holding the text (proposed) | `n/a` |
+| Reading `.workbench/skills/`, creating a platform folder or making a link fails | `SkillsError::Io { path, source }`: `cannot link "<path>": <reason>` | `n/a` |
+| Text that is not `claude` or `copilot` is parsed as a platform | `UnknownPlatform`: `unknown platform "<text>": use "claude" or "copilot"` (proposed) | `n/a` |
 
 ## Success criteria
 
@@ -135,7 +137,7 @@ All in a temporary folder made with `tempfile`, holding `.workbench/skills/pytho
 
 | Test | Level | Asserts |
 |---|---|---|
-| `platform_names_round_trip` | Unit | `"claude"` and `"copilot"` parse to `Claude` and `Copilot`, `as_str` gives them back, and `"vscode"` gives `UnknownPlatform("vscode")` |
+| `platform_names_round_trip` | Unit | `"claude"` and `"copilot"` parse to `Claude` and `Copilot`, `as_str` gives them back, and `"vscode"` gives `UnknownPlatform("vscode")`, whose text is `unknown platform "vscode": use "claude" or "copilot"` |
 | `platform_skills_dirs` | Unit | `Claude.skills_dir()` is `.claude/skills` and `Copilot.skills_dir()` is `.github/skills` (SK16) |
 | `links_every_skill_for_both_platforms` | Unit | With `&[]`: `python` and `workbench` under `.claude/skills/` and `.github/skills/`, four paths in `linked`, none in `kept` or `conflicts` (SK16, SK19) |
 | `link_is_relative` | Unit | The target read back from `.claude/skills/python` is `../../.workbench/skills/python` (SK18) |
@@ -152,6 +154,7 @@ All in a temporary folder made with `tempfile`, holding `.workbench/skills/pytho
 | `link_to_removed_skill_is_not_removed` | Unit | After a first run, `.workbench/skills/python/` is deleted. After a second run, `.claude/skills/python` is still a link with target `../../.workbench/skills/python` (SK23) |
 | `linking_leaves_dot_workbench_unchanged` | Unit | The paths and contents of every file under `.workbench/` are the same before and after a run (SK24) |
 | `missing_skills_folder_links_nothing` | Unit | With `.workbench/` holding no `skills/`: an empty `LinkReport`, no error, and neither `.claude/` nor `.github/` exists (SK25) |
+| `skills_error_io_text` | Unit | `SkillsError::Io { path: ".claude/skills/python", source: permission denied }.to_string()` is `cannot link ".claude/skills/python": permission denied` |
 
 ## Out of scope (deferred)
 
@@ -165,9 +168,7 @@ All in a temporary folder made with `tempfile`, holding `.workbench/skills/pytho
 
 | Question | Blocks |
 |---|---|
-| Are the paths in `LinkReport` absolute, or relative to the workspace root? | `LinkReport`; what [link-commands](./link-commands.md) prints |
 | In what order are the paths of each list, by platform then by name, or sorted? | `LinkReport`; the tests that compare lists |
 | When `.claude/skills` or `.claude` exists as a file, not a folder, is that a conflict for each skill, or a `SkillsError`? | SK20, SK22 |
 | Does `link_skills` stop at the first file system failure, leaving the links made so far, or try every link and report all failures? | `SkillsError`; SK23 |
-| `SkillsError` with a single `Io` variant, and `UnknownPlatform(String)` as the error of `Platform::from_str`, are proposed here; no source gives their shape or message text | `SkillsError`, `UnknownPlatform`; the message [link-commands](./link-commands.md) prints |
 | Is a platform given twice, such as `&[Claude, Claude]`, linked once? | SK19 |

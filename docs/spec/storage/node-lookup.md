@@ -12,9 +12,9 @@ Three reads find nodes without a search: one node by id, the nodes with a qualif
 ## Interface
 
 ```rust
-async fn node(&self, id: &NodeId) -> Result<Option<Node>, StoreError>;
-async fn nodes_named(&self, scope: Option<&Scope>, qualified_name: &str) -> Result<Vec<Node>, StoreError>;
-async fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
+fn node(&self, id: &NodeId) -> Result<Option<Node>, StoreError>;
+fn nodes_named(&self, scope: Option<&Scope>, qualified_name: &str) -> Result<Vec<Node>, StoreError>;
+fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
 ```
 
 | Operation | Returns | Served by |
@@ -24,13 +24,15 @@ async fn nodes_of_file(&self, file: &FileRef) -> Result<Vec<Node>, StoreError>;
 | `nodes_named(None, q)` | Every node whose qualified name is `q`, in any scope | `nodes_qualified_name` |
 | `nodes_of_file(file)` | Every node whose scope is `Project(file.project)` and whose origin's path is `file.path` | `nodes_file` |
 
+`nodes_named` and `nodes_of_file` return a set: no order is promised, and the caller sorts ([store-port](./store-port.md#behaviour)). A store test compares them as sets.
+
 ## Rules
 
 None.
 
 ## Behaviour
 
-**One node.** `node(cf04ba99fe901113)` on the seeded Acme Shop gives the workspace node. An id that no node has gives `Ok(None)`, not an error.
+**One node.** `node(cf04ba99fe901113)` on the seeded Acme Shop gives the containment root. An id that no node has gives `Ok(None)`, not an error.
 
 **Naming a node.** `nodes_named(Some(&Scope::Project(shared-api)), "shared_api.models.Invoice")` gives Class `Invoice`. `nodes_named(None, "api")` gives every node whose qualified name is `api`: the two `api` services, in stacks `billing-api` and `ledger`, and the `api` binaries. Choosing among them is the `queries` module's ([node-ref](../queries/node-ref.md)).
 
@@ -46,7 +48,7 @@ None beyond the reads' common errors in [store-port](./store-port.md#errors).
 
 | Test | Level | Asserts |
 |---|---|---|
-| `node_by_id_finds_the_root` | Store | On the seeded `acme()`, `node(cf04ba99fe901113)` is the workspace node |
+| `node_by_id_finds_the_root` | Store | On the seeded `acme()`, `node(cf04ba99fe901113)` is the containment root |
 | `node_by_unknown_id_is_none` | Store | `node(0000000000000000)` is `Ok(None)` |
 | `nodes_named_in_a_scope` | Store | `nodes_named(Some(Project(shared-api)), "shared_api.models.Invoice")` is exactly Class `Invoice` |
 | `nodes_named_in_any_scope` | Store | `nodes_named(None, "api")` holds Service `api` of stack `billing-api` and Service `api` of stack `ledger` |
@@ -63,5 +65,4 @@ None beyond the reads' common errors in [store-port](./store-port.md#errors).
 
 | Question | Blocks |
 |---|---|
-| The order of `nodes_of_file`'s result. `nodes_file` is ordered by start line, which suggests that order, but no source sets it | `node --file`'s output order |
 | `nodes_named` takes the qualified name as `&str`, not `QualifiedName`. Is text that is not a valid qualified name an error, or simply no match? | `nodes_named` on bad input |

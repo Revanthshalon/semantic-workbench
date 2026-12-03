@@ -27,6 +27,7 @@ pub enum Mode {
 /// A name that is not a mode. Its text holds the name and the three mode names.
 /// The shape is decided by the drafter.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown mode \"{name}\": use \"developer-support\", \"operational-support\" or \"testing-support\"")]
 pub struct UnknownMode {
     /// The text that was given.
     pub name: String,
@@ -81,20 +82,20 @@ impl Mode {
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A name that is not a mode | `UnknownMode { name }`, text holds `developer-support`, `operational-support`, `testing-support` | `2` |
-| `operational-support` or `testing-support` in Release 1 | A message that the mode is not available yet | `1` |
+| A name that is not a mode | `UnknownMode { name }`: `unknown mode "<name>": use "developer-support", "operational-support" or "testing-support"` | `2` |
+| `operational-support` or `testing-support` in Release 1 | `mode "<mode>" is not available yet: use "developer-support"` | `1` |
 
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `three_names_parse` | Unit | `developer-support`, `operational-support`, `testing-support` give `DeveloperSupport`, `OperationalSupport`, `TestingSupport`, and `as_str` gives each name back (UM7) |
-| `unknown_name_lists_the_three` | Unit | `"nonsense".parse::<Mode>()` gives `UnknownMode { name: "nonsense" }`, and its text holds all three names (UM7) |
+| `unknown_name_lists_the_three` | Unit | `"nonsense".parse::<Mode>()` gives `UnknownMode { name: "nonsense" }`, and its text is `unknown mode "nonsense": use "developer-support", "operational-support" or "testing-support"` (UM7) |
 | `default_mode_is_developer_support` | Unit | `Mode::default()` is `DeveloperSupport` (UM8) |
 | `only_developer_support_is_available` | Unit | `is_available` is `true`, `false`, `false` for the three modes (UM9) |
 | `developer_support_lists_the_twelve_graph_tools` | Unit | `Mode::DeveloperSupport.tools()` equals the twelve names of UM10, in that order (UM10) |
 | `unavailable_modes_list_no_tools` | Unit | `tools()` is empty for `OperationalSupport` and `TestingSupport` (UM10) |
-| `testing_support_is_refused` | Binary | `workbench manual --mode testing-support` exits `1`, standard output is empty, and standard error holds "not available yet" (UM9) |
+| `testing_support_is_refused` | Binary | `workbench manual --mode testing-support` exits `1`, standard output is empty, and standard error is exactly `mode "testing-support" is not available yet: use "developer-support"` followed by a newline (UM9) |
 | [`operational_support_is_refused`](../ground-rules/exit-codes.md) | Binary | Owned by `ground-rules`; covers UM9 for `operational-support` |
 | [`unknown_mode_is_a_usage_error`](../ground-rules/exit-codes.md) | Binary | Owned by `ground-rules`; covers UM7 through the command line |
 
@@ -110,5 +111,3 @@ impl Mode {
 
 | Question | Blocks |
 |---|---|
-| The exact text of the refusal message. The sources say only that it says the mode is not available yet | UM9 |
-| The exact text of `UnknownMode`, beyond holding the three names | UM7 |

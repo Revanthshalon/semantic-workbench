@@ -38,8 +38,10 @@ impl Graph {
 
 // fixtures/mod.rs, #[cfg(test)] only
 pub fn acme_workspace_layer() -> Result<Graph, DomainError>;   // 27 nodes, 54 edges
-pub fn acme() -> Result<Graph, DomainError>;                   // plus the code layer of python-parsing.md
+pub fn acme() -> Result<Graph, DomainError>;                   // the whole of graph.json: 178 nodes, 287 edges, 112 references
 ```
+
+`acme()` holds every node, edge, unresolved reference and record of `examples/acme-shop/site/graph.json`, built in code through the domain constructors. `acme_workspace_layer()` holds the nodes that `graph.json` tags `layer: workspace`, which are 22, plus the entry `File` node of each binary (the target of each `EntryPoint` edge, 5 nodes), which makes 27 nodes, and the 54 edges that `graph.json` gives `stage: workspace`.
 
 The order of `RuleId` ([errors-and-rule-ids](./errors-and-rule-ids.md)) is the order `validate` sorts by.
 
@@ -61,10 +63,9 @@ The order of `RuleId` ([errors-and-rule-ids](./errors-and-rule-ids.md)) is the o
 | E7 | There is at most one `DependsOn` edge from one project to another. When the manifest and the configuration both name the pair, the declared one is kept | Graph |
 | E8 | A `Service` has exactly one of `Runs` or `BuiltFrom`. An `ExternalService` has neither | Graph |
 | E9 | A `Binary` has exactly one `EntryPoint`, and it leads to a `File` of the same project | Graph |
-| E10 | A `Runs` edge leads to a binary of the project whose folder the service is built from | Graph |
 | E12 | An edge with `resolved_by: Flow` rests on at least one inferred type: of a parameter of its callable, of the return of a function its receiver came from, of a field, or of a name bound more than once | Graph |
 
-E6 compares edges by `EdgeKey`, defined in [building-edges](./building-edges.md). [E11](./edge-kinds.md#rules), owned by edge-kinds, is checked here too. The inferred types E12 rests on are defined in [analysis-records](./analysis-records.md).
+E6 compares edges by `EdgeKey`, defined in [building-edges](./building-edges.md). [E11](./edge-kinds.md#rules), owned by edge-kinds, is checked here too. [E10](../workspace-indexing/service-matching.md#rules), that a `Runs` edge leads to a binary of the project the service is built from, is not checked here: `ServiceData` holds no build context, so it is kept by service matching. The inferred types E12 rests on are defined in [analysis-records](./analysis-records.md).
 
 ### Containment tree rules
 
@@ -72,7 +73,7 @@ A `Contains` edge is checked whenever one of its ends is a workspace node.
 
 | Child | Its one parent |
 |---|---|
-| `Workspace` | none; it is the root |
+| `Workspace` | none; it is the containment root |
 | `Project`, `Stack` | `Workspace` |
 | `Network` | `Workspace` when its real name is known, else the `Stack` it was read from |
 | `Binary`, `File` | The `Project` in the node's scope |
@@ -95,7 +96,7 @@ A `Contains` edge is checked whenever one of its ends is a workspace node.
 | Group | Rules |
 |---|---|
 | Nodes | N6, N7 |
-| Edges | E5 to E10, [E11](./edge-kinds.md#rules), E12 |
+| Edges | E5 to E9, [E11](./edge-kinds.md#rules), E12 |
 | Tree | T1 to T5 |
 | Records | [F1 to F3](./file-records.md#rules), [R1, R3](./unresolved-references.md#rules), [C1, C3, L1, L3, B1, B2](./flow-records.md#rules), [Y1, Y2, H1, H2, U1, U3, U5, M1, G1, D1, D2](./analysis-records.md#rules), [P1, P2, A2](./warnings-and-checkouts.md#rules) |
 
@@ -127,20 +128,20 @@ The workspace layer of Acme Shop, built by hand through the constructors, passes
 | `Queue` | 0 | | `Subscribes` | 1 |
 | **Total** | **27** | | **Total** | **54** |
 
-The five `File` nodes are the binaries' entry files, each with a file record. `EntryPoint` needs them as targets. There are 26 `Contains` edges because every node but the root has one parent. `web-app`'s entry file `projects/admin/src/main.ts` is TypeScript, which is not parsed in Release 1: it still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target.
+The five `File` nodes are the binaries' entry files, each with a file record. `EntryPoint` needs them as targets. There are 26 `Contains` edges because every node but the containment root has one parent. `web-app`'s entry file `projects/admin/src/main.ts` is TypeScript, which is not parsed in Release 1: it still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target.
 
 The walk. "I am renaming a field on `Invoice` in `shared-api`. What breaks?"
 
 1. Start at Class `Invoice`.
-2. Follow `Imports` edges backwards. They lead to files in `billing-api` and `ledger-api`, among them billing's `worker.py` and `api.py`.
-3. Both are entry files. Follow `EntryPoint` backwards from each to Binary `worker` and Binary `api`.
+2. Follow `Imports` edges backwards. They lead to five files: billing's `outbox.py`, `routes/invoices.py` and `worker.py`, and ledger's `clients.py` and `consumer.py`. Billing's `api.py` is not among them: it imports only `billing.routes.invoices`.
+3. `worker.py` and `consumer.py` are entry files. Follow `EntryPoint` backwards from each to Binary `worker` of `billing-api` and Binary `consumer` of `ledger-api`.
 4. From Binary `worker`, follow `Publishes` to Topic `kafka/invoice.created`.
 5. From the topic, follow `Subscribes` backwards to Binary `consumer` of `ledger-api`.
-6. From Binary `api`, follow `Runs` backwards to Service `api` of stack `billing-api`, then `ConnectsTo` backwards to Binary `admin` of `web-app`.
+6. `routes/invoices.py` is not an entry file. Follow `Contains` backwards to Project `billing-api`, then `Contains` forwards to Binary `api` of `billing-api`. From Binary `api`, follow `Runs` backwards to Service `api` of stack `billing-api`, then `ConnectsTo` backwards to Binary `admin` of `web-app`.
 
-The walk crosses all three layers and all four projects. Each edge's provenance tells the reader how far to trust that step: step 2 comes from source code, and steps 4 to 6 rest on hand-written links. A file that imports `Invoice` and is not an entry file is reached the same way, one step longer: from the file up to its project through `Contains`, then down to that project's binaries.
+The walk crosses all three layers and all four projects. Each edge's provenance tells the reader how far to trust that step: step 2 comes from source code, and the `EntryPoint`, `Publishes`, `Subscribes` and `ConnectsTo` edges of steps 3 to 6 are declared, the `Runs` edge of step 6 comes from the compose file. A file that imports `Invoice` and is not an entry file is reached the way step 6 does: from the file up to its project through `Contains`, then down to that project's binaries.
 
-`acme()` adds the code layer and shows that:
+`acme()` holds the code layer too, and shows that:
 
 - Billing's `api` binary has `framework: Fastapi { app: billing.api.app }`, and `worker` has `framework: NoFramework`.
 - The route `GET /{invoice_id}` reaches billing's app through two `Mounts` edges, and has one route path: `GET /v1/invoices/{invoice_id}`, complete, served by `api`.
@@ -152,7 +153,7 @@ The walk crosses all three layers and all four projects. Each edge's provenance 
 - `send_invoice` has a `Sends` edge, and `run_consume` a `Receives` edge, to `kafka/invoice.created`, each with `Invoice` as payload.
 - Ledger's `consumer` binary has the commands `ledger-consumer`, `ledger-consumer run` and `ledger-consumer replay`, and the `consumer` service an `Invokes` edge to `ledger-consumer run`.
 
-How `acme_workspace_layer()` and `acme()` are built, and what `acme()` must at least hold, is the third level of the [testing strategy](./README.md#testing-strategy).
+How `acme_workspace_layer()` and `acme()` are built is the third level of the [testing strategy](./README.md#testing-strategy).
 
 For every Graph rule there is one small graph that breaks only that rule, and a check that `validate` reports exactly it. The tests for the record rules are listed with the record feature that owns each rule.
 
@@ -177,7 +178,6 @@ For every Graph rule there is one small graph that breaks only that rule, and a 
 | `rule_e7_refuses_second_depends_on` | Unit | Exactly one violation, E7 |
 | `rule_e8_service_needs_runs_or_built_from` | Unit | Exactly one violation, E8 |
 | `rule_e9_binary_needs_one_entry_point` | Unit | Exactly one violation, E9 |
-| `rule_e10_runs_leads_to_own_project_binary` | Unit | Exactly one violation, E10 |
 | `rule_e12_flow_edge_needs_inferred_type` | Unit | Exactly one violation, E12 |
 | `rule_t1_refuses_contains_into_workspace` | Unit | Exactly one violation, T1 |
 | `rule_t2_refuses_second_parent` | Unit | Exactly one violation, T2 |
@@ -188,9 +188,13 @@ For every Graph rule there is one small graph that breaks only that rule, and a 
 | `acme_workspace_layer_ids_match_graph_json` | Unit | Every node and edge of `acme_workspace_layer()` has the id, source and target that `examples/acme-shop/site/graph.json` gives it |
 | `acme_workspace_layer_counts` | Unit | Each node and edge count of the Acme Shop table, by `NodeKindName` and `EdgeKindName` |
 | `acme_api_services_have_different_ids` | Unit | The two `api` services differ |
-| `acme_is_stable` | Unit | Two builds give equal graphs |
-| `acme_walk_reaches_admin` | Unit | The six steps of the walk can be followed over `acme()`'s edges |
-| `acme_is_valid` | Unit | `acme().validate()` is empty |
+| `acme_counts` | Unit | `acme()` has 178 nodes, 287 edges and 112 unresolved references, and each node and edge count by `NodeKindName` and `EdgeKindName` equals `meta.counts` of `graph.json` |
+| `acme_ids_match_graph_json` | Unit | The set of node ids of `acme()` equals the set of node ids of `graph.json`, and the set of reference ids equals the set of reference ids of `graph.json` (178 and 112 ids) |
+| `acme_workspace_layer_is_a_subset_of_acme` | Unit | Every node and edge of `acme_workspace_layer()` is in `acme()`: 27 nodes, 54 edges |
+| `json_encoding_matches_reference_schema` | Unit | `serde_json::to_value` of each node of `acme()`, with nothing removed, equals that node's object in `graph.json` once the keys `ordinal` and `layer` are removed from the latter; the same for each edge, once `stage` is removed. By hand, for `billing.routes.invoices.get_invoice`: `id` `"885ef4b60ff21fa9"`, `kind` `"function"`, `scope` `{"type": "project", "name": "billing-api"}`, `origin` `{"type": "parsed", "path": "src/billing/routes/invoices.py", "span": {"start_line": 14, "start_column": 0, "end_line": 15, "end_column": 65}}`, `data.visibility` `"public"` and `data.role` `null`. For Binary `api` of `billing-api`: `origin` `{"type": "declared"}` and `data` `{"framework": {"type": "fastapi", "app": "billing.api.app"}, "framework_source": "dockerfile"}`. For the `Imports` edge from `src/billing/worker.py` to `Invoice`: `kind` `"imports"`, `data` `{"specifier": "shared_api.models.Invoice", "alias": null, "type_only": false}`, `site` `{"path": "src/billing/worker.py", "line": 9, "column": 0}`, `provenance` `"tree_sitter"`, `note` `null`, `resolved_by` `"cross_project"`. For the `Publishes` edge from Binary `worker` to `kafka/invoice.created`: `data` `null`, `site` `null`, `provenance` `"declared"`, `resolved_by` `null` |
+| `acme_is_stable` | Unit | Two calls to `acme()` give equal graphs, and the same 178 node ids and 112 reference ids |
+| `acme_walk_reaches_admin` | Unit | Over `acme()`'s edges: `Imports` into Class `Invoice` come from exactly `outbox.py`, `routes/invoices.py`, `worker.py`, `clients.py` and `consumer.py`, and not from `api.py`. `EntryPoint` leads from Binary `worker` to `worker.py`, and from Binary `consumer` to `consumer.py`. `Publishes` leads from Binary `worker` to `kafka/invoice.created`, `Subscribes` from Binary `consumer` to it. `Contains` leads from Project `billing-api` to `routes/invoices.py` and to Binary `api`. `Runs` leads from Service `api` of stack `billing-api` to that binary, and `ConnectsTo` from Binary `admin` to that service |
+| `acme_is_valid` | Unit | `acme().validate()` is empty, and `acme().nodes.len()` is 178, `acme().edges.len()` is 287 and `acme().references.len()` is 112 |
 | `acme_billing_api_is_fastapi` | Unit | `api` has `Framework::Fastapi { app: Some(billing.api.app) }`, `worker` has `Framework::NoFramework` |
 | `acme_flow_edge_rests_on_inferred_type` | Unit | `r.save()` is a `Calls` edge with `resolved_by: Flow`, and `r` has an inferred type with evidence 2 |
 | `acme_route_has_one_route_path` | Unit | `GET /{invoice_id}` reaches billing's app through two `Mounts` edges, and has one route path, `GET /v1/invoices/{invoice_id}`, complete, served by `api` |

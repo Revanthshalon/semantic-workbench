@@ -67,9 +67,17 @@ Each has a record with `GrammarUnavailable`. `main.ts` is 155 bytes with the con
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| An `exclude` pattern matches a binary's entry | `ConfigProblem { rule: ConfigRule::Cf17, .. }` | `n/a` |
-| A binary's entry file does not exist | `ConfigProblem { rule: ConfigRule::Cf19, .. }` | `n/a` |
+| An `exclude` pattern matches a binary's entry | `ConfigProblem { rule: ConfigRule::Cf17, .. }`, text below | `n/a` |
+| A binary's entry file does not exist | `ConfigProblem { rule: ConfigRule::Cf19, .. }`, text below | `n/a` |
 
+A problem prints as `<field>: <message> (<rule id>)`. `<i>`, `<j>` and `<k>` are indexes in the configuration: the project, the binary and the `exclude` pattern.
+
+| Rule | Field | Message |
+|---|---|---|
+| CF17 | `projects[<i>].exclude[<k>]` | `pattern "<pattern>" excludes the entry "<entry>" of binary "<binary>": narrow the pattern` |
+| CF19 | `projects[<i>].binaries[<j>].entry` | `entry file "<entry>" does not exist in project "<project>"` |
+
+Each pair of a pattern and a binary entry it matches is one problem. For example, billing with `exclude: ["src/billing/worker.py"]` prints `projects[1].exclude[0]: pattern "src/billing/worker.py" excludes the entry "src/billing/worker.py" of binary "worker": narrow the pattern (CF17)`, and ledger's `consumer` with `entry: src/ledger/missing.py` prints `projects[2].binaries[1].entry: entry file "src/ledger/missing.py" does not exist in project "ledger-api" (CF19)`.
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -81,8 +89,8 @@ Each has a record with `GrammarUnavailable`. `main.ts` is 155 bytes with the con
 | `rule_wp5_entry_files_get_a_grammar_unavailable_record` | Unit | Five records with `GrammarUnavailable`; `main.ts` has size 155 and the content hash above |
 | `rule_wp6_entry_point_edges` | Unit | Five `EntryPoint` edges, each `Declared`, each to a `File` of the binary's project |
 | `rule_wp7_unnamed_entry_file_is_deleted_on_rebuild` | Store | After a rebuild where a binary has left the configuration, its entry `File` node and record are gone |
-| `rule_cf17_excluded_entry` | Unit | One problem, `ConfigRule::Cf17` |
-| `rule_cf19_missing_entry` | Unit | One problem, `ConfigRule::Cf19` |
+| `rule_cf17_excluded_entry` | Unit | One problem, `ConfigRule::Cf17`, printing exactly `projects[1].exclude[0]: pattern "src/billing/worker.py" excludes the entry "src/billing/worker.py" of binary "worker": narrow the pattern (CF17)` |
+| `rule_cf19_missing_entry` | Unit | One problem, `ConfigRule::Cf19`, printing exactly `projects[2].binaries[1].entry: entry file "src/ledger/missing.py" does not exist in project "ledger-api" (CF19)` |
 
 ## Out of scope (deferred)
 
@@ -96,4 +104,3 @@ Each has a record with `GrammarUnavailable`. `main.ts` is 155 bytes with the con
 | Question | Blocks |
 |---|---|
 | The language of an entry whose extension is neither `.py` nor `.ts`, such as `.pyw`, `.js` or none | WP4, WP5 |
-| The `field` and `message` of the `CF17` and `CF19` problems | CF17, CF19 |

@@ -2,7 +2,7 @@
 
 How the structure of the knowledge graph was decided, and what the graph looks like for a real workspace. The exact types, fields and rules to implement and validate against are in [domain-model.md](./domain-model.md).
 
-This describes the designed model. None of its types are written yet. They are specified in [domain-model.md](./domain-model.md), and slices 1A to 1E of the [implementation plan](./implementation-plan/00-overview.md#the-slices) build them. The running example is the Acme Shop workspace from [example-workspace.md](./example-workspace.md). Terms are defined in [GLOSSARY.md](./GLOSSARY.md).
+This describes the designed model. None of its types are written yet. They are specified in [domain-model.md](./domain-model.md), and the [graph-model spec](./spec/graph-model/README.md) says how they are built. The running example is the Acme Shop workspace from [example-workspace.md](./example-workspace.md). Terms are defined in [GLOSSARY.md](./GLOSSARY.md).
 
 ## What the graph is for
 

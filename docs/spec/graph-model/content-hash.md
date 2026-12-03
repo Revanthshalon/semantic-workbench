@@ -18,6 +18,7 @@ This feature defines the hash of a file's bytes. A file record holds it, and it 
 ```rust
 /// All 256 bits of a BLAKE3 hash of a file's bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize)] #[serde(into = "String")]   // 64 lowercase hex characters
 pub struct ContentHash([u8; 32]);
 impl ContentHash {
     pub fn of(bytes: &[u8]) -> Self;

@@ -2,7 +2,7 @@
 
 Everything the graph captures from Python source, what it leaves out, and why. It covers the Python language itself, a binary built on no framework, and a binary built on FastAPI.
 
-> **Decided, not built.** Every open point is settled by the project owner; see [Open points](#open-points). This page widens what [step 5](./implementation-plan/step-5-python-parsing.md) reads. Where the two disagree, this page is the target and step 5 is the first slice of it. The changes this needs in the domain, the store and the capability map are listed under [Changes this needs elsewhere](#changes-this-needs-elsewhere).
+> **Decided, not built.** Every open point is settled by the project owner; see [Open points](#open-points). This page widens what the [code-indexing spec](./spec/code-indexing/README.md) reads. Where the two disagree, this page is the target and the spec is the first part of it. The changes this needs in the domain, the store and the capability map are listed under [Changes this needs elsewhere](#changes-this-needs-elsewhere).
 
 Related pages: [domain-model.md](./domain-model.md) for the types and rules, [graph-model.md](./graph-model.md) for why the graph looks the way it does, [capability-map.md](./capability-map.md) for the rows this page fills (C14, I14 to I21, G11, G12). Terms are defined in [GLOSSARY.md](./GLOSSARY.md).
 
@@ -49,7 +49,7 @@ Stage 2  analyse from each root    over the graph, no file is read again
 
 ### Stage 1: read every file
 
-**What is read.** Every file the walk of [step 5](./implementation-plan/step-5-python-parsing.md#task-1-choose-the-files-to-read) returns, whether or not any binary reaches it. That means every file not excluded by `.gitignore`, the fixed folders or `exclude`.
+**What is read.** Every file the walk of the [code-indexing spec](./spec/code-indexing/README.md) returns, whether or not any binary reaches it. That means every file not excluded by `.gitignore`, the fixed folders or `exclude`.
 
 **When a file is read again.**
 - It has changed, by the [check of storage-model.md](./storage-model.md#has-a-file-changed): its size and mtime first, then its content hash.
@@ -585,7 +585,7 @@ A Dockerfile that is missing, or that cannot be read, raises the `DockerfileUnre
 
 ## How a binary's framework is decided
 
-The workspace layer decides it, in [step 4](./implementation-plan/step-4-workspace-indexing.md), before any code is parsed. The first of these sources that gives an answer wins:
+The workspace layer decides it, in the [workspace-indexing spec](./spec/workspace-indexing/README.md), before any code is parsed. The first of these sources that gives an answer wins:
 
 | Order | Source | Gives | Example |
 |---|---|---|---|
@@ -900,16 +900,16 @@ All of these are applied. The decisions that are hard to reverse are also in ADR
 | [domain-model.md](./domain-model.md), [graph-model.md](./graph-model.md) | Three framework edge kinds, 22 → 25: `Mounts { prefix }`, `Handles`, `Injects`, with rule E11 for their ends. `Imports` gains `type_only`. Every resolved edge records `resolved_by`, rules E12 and E13. No new provenance |
 | [domain-model.md](./domain-model.md) | Records from stage 1: `CallSite`, `Binding` (one per assignment, at module, function or class level), `Return`, with the `Shape` of each value. Records from stage 2, replaced at every index: `InferredType` (parameters, returns, fields, names), `Reach`, `RoutePath` (with providers, tags and `uses_defaults`), `UnmatchedHttpCall`. Rule R4 gains two exceptions: a dropped `Overrides` reference, and a reference resolved by 2b, which is kept. Four warning codes: `FrameworkMismatch`, `FrameworkAppNotFound`, `EntryCommandMismatch`, `FlowRoundLimit` |
 | [storage-model.md](./storage-model.md) | Node data columns. `edges` gains `resolved_by`, `import_type_only` and `mount_prefix`. `unresolved_refs` gains `flow_resolved`. Tables `call_sites`, `bindings`, `returns`, `inferred_types`, `reach`, `route_paths`, `route_path_providers`, `unmatched_http_calls`. How stage 2 is written |
-| [configuration-guide.md](./configuration-guide.md), [`templates/config.yml`](../templates/config.yml), [step 2](./implementation-plan/step-2-configuration.md) | `binaries[].framework` and `binaries[].app`; `projects[].framework` removed. A new `analysis` section with `flow_rounds`, 10 by default, `0` to turn 2b off |
-| [step 4](./implementation-plan/step-4-workspace-indexing.md), [00-overview.md](./implementation-plan/00-overview.md) | Task 7 and slice 4H decide each binary's framework. `ComposeService` gains `command`. `LanguageParser` gains `probe_framework`. The store port gains the reads and the write of stage 2. The names table gains the new types |
+| [configuration-guide.md](./configuration-guide.md), [`templates/config.yml`](../templates/config.yml), [configuration spec](./spec/configuration/README.md) | `binaries[].framework` and `binaries[].app`; `projects[].framework` removed. A new `analysis` section with `flow_rounds`, 10 by default, `0` to turn 2b off |
+| [workspace-indexing spec](./spec/workspace-indexing/README.md) | The workspace layer decides each binary's framework. `ComposeService` gains `command`. `LanguageParser` gains `probe_framework`. The store port gains the reads and the write of stage 2. The names table gains the new types |
 | [usage-guide.md](./usage-guide.md) | `node` shows `reached by`, `inferred`, a route's full paths and binaries, a binary's framework. `search` finds routes by full path. `callers` and `callees` show `resolved_by`. `impact` labels type-only steps. `files --unreached` |
 | [capability-map.md](./capability-map.md), [roadmap.md](./roadmap.md) | Rows C14, C15, I14 to I23, W11, W14 to W16, Q12 to Q14, G11, G12, decided, all in Release 1. W11 matches producers and consumers to declared topics and queues. Step 5b in Release 1 |
 | [domain-model.md](./domain-model.md), [graph-model.md](./graph-model.md), [storage-model.md](./storage-model.md) | The `Requests` edge kind, 25 → 26, with `resolved_by: route_match`. The role `Fixture`. The shapes `Text` and `Template`. The unmatched HTTP call record. The `HttpCallWithoutLink` warning. ADR 0018 amends ADR 0004 |
 | [usage-guide.md](./usage-guide.md) | `impact --tests` and the API contract section. `node` shows a function's HTTP calls and a route's callers |
-| [step 5](./implementation-plan/step-5-python-parsing.md) | Its "What Release 1 reads" tables become the first slice of this page |
+| [code-indexing spec](./spec/code-indexing/README.md) | What Release 1 reads becomes the first part of this page |
 | [domain-model.md](./domain-model.md), [graph-model.md](./graph-model.md), [storage-model.md](./storage-model.md) | The `Command` node kind, 32 → 33, with `CommandData`. Code edges `Sends` and `Receives`, and the workspace edge `Invokes`, 26 → 29. `resolved_by` values `message_match` and `command_match`. Records `UnmatchedMessage` and `MessagePayload`. Warnings `MessageWithoutLink` and `CommandNotFound`. ADR 0019 amends ADR 0004 again; ADR 0020 records commands |
-| [step 4](./implementation-plan/step-4-workspace-indexing.md), [example-workspace.md](./example-workspace.md) | Manifests yield their scripts. Ledger's `consumer` service runs `python -m ledger.consumer run` |
-| [configuration-guide.md](./configuration-guide.md), [step 4](./implementation-plan/step-4-workspace-indexing.md), [domain-model.md](./domain-model.md), [storage-model.md](./storage-model.md) | Dockerfiles: task 8 and slice 4I read them. A service is matched to a binary by its command line. A new provenance, `Dockerfile`, and framework source `dockerfile`. The `DockerfileUnreadable` warning. ADR 0021 |
+| [workspace-indexing spec](./spec/workspace-indexing/README.md), [example-workspace.md](./example-workspace.md) | Manifests yield their scripts. Ledger's `consumer` service runs `python -m ledger.consumer run` |
+| [configuration-guide.md](./configuration-guide.md), [workspace-indexing spec](./spec/workspace-indexing/README.md), [domain-model.md](./domain-model.md), [storage-model.md](./storage-model.md) | Dockerfiles: the workspace layer reads them. A service is matched to a binary by its command line. A new provenance, `Dockerfile`, and framework source `dockerfile`. The `DockerfileUnreadable` warning. ADR 0021 |
 | [usage-guide.md](./usage-guide.md) | `node` lists a binary's commands, and a command's options, handler and services. `impact` adds the event contract section, and goes through commands to the services that run them |
 
 ## Plan

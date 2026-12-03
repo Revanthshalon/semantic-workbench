@@ -12,12 +12,12 @@ These reads give the state of the graph rather than its shape: the file records,
 ## Interface
 
 ```rust
-async fn files(&self, filter: &FileFilter) -> Result<Vec<FileRecord>, StoreError>;
-async fn unreached_files(&self, filter: &FileFilter) -> Result<Vec<FileRecord>, StoreError>;
-async fn warnings(&self) -> Result<Vec<Warning>, StoreError>;
-async fn checkouts(&self) -> Result<Vec<ProjectCheckout>, StoreError>;
-async fn counts(&self) -> Result<Counts, StoreError>;
-async fn meta(&self) -> Result<StoreMeta, StoreError>;
+fn files(&self, filter: &FileFilter) -> Result<Vec<FileRecord>, StoreError>;
+fn unreached_files(&self, filter: &FileFilter) -> Result<Vec<FileRecord>, StoreError>;
+fn warnings(&self) -> Result<Vec<Warning>, StoreError>;
+fn checkouts(&self) -> Result<Vec<ProjectCheckout>, StoreError>;
+fn counts(&self) -> Result<Counts, StoreError>;
+fn meta(&self) -> Result<StoreMeta, StoreError>;
 ```
 
 | Operation | Returns |
@@ -28,6 +28,8 @@ async fn meta(&self) -> Result<StoreMeta, StoreError>;
 | `checkouts()` | One checkout per project of the last index |
 | `counts()` | `Counts { nodes, edges, files }`: the number of rows of `nodes`, `edges` and `files` |
 | `meta()` | `StoreMeta { format_version, workbench_version, indexed_at }` ([format-version](./format-version.md)) |
+
+Every list is a set: no order is promised. The caller sorts: files by project then path, warnings by subject location then kind, checkouts by project id, as the `queries` module does ([store-port](./store-port.md#behaviour)).
 
 A `FileFilter`'s `status` matches on the variant: `Some(ParseStatus::Failed { .. })` matches every failed record, whatever its message.
 
@@ -51,7 +53,7 @@ A `FileFilter`'s `status` matches on the variant: `Some(ParseStatus::Failed { ..
 
 **Counts.** On the seeded `acme_workspace_layer()`, `counts()` gives 27 nodes, 54 edges and 5 files.
 
-**A new store.** `counts()` gives zeros; `warnings()` and `checkouts()` are empty; `meta()` gives format version `1` and `indexed_at` `None`.
+**A new store.** `counts()` gives zeros; `warnings()` and `checkouts()` are empty; `meta()` gives format version `2` and `indexed_at` `None`.
 
 ## Errors
 

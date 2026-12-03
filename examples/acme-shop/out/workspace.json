@@ -1207,6 +1207,7 @@
       "content_hash": "a39ab2c1f026e045b5bd44cd1bee3ee29f0a153cb1d9c05ee31d1ac2a284daa2",
       "size": 132,
       "mtime": 1795478400000000000,
+      "indexed_at": 1795478460000000000,
       "language": "python",
       "status": {
         "type": "grammar_unavailable"
@@ -1218,6 +1219,7 @@
       "content_hash": "53357428fcf93927f4cf16f1b7709d735b913af95099f298789e87bd63ecc73b",
       "size": 770,
       "mtime": 1795478400000000000,
+      "indexed_at": 1795478460000000000,
       "language": "python",
       "status": {
         "type": "grammar_unavailable"
@@ -1229,6 +1231,7 @@
       "content_hash": "848cace0d55b001752aa3583567fa1a38a428f1a34df944ba8f0610dafb42d12",
       "size": 275,
       "mtime": 1795478400000000000,
+      "indexed_at": 1795478460000000000,
       "language": "python",
       "status": {
         "type": "grammar_unavailable"
@@ -1240,6 +1243,7 @@
       "content_hash": "6d83c19bcc878666a0357d4213d7ae6f86afbaa94bfc848605c6fadb2f8e1587",
       "size": 737,
       "mtime": 1795478400000000000,
+      "indexed_at": 1795478460000000000,
       "language": "python",
       "status": {
         "type": "grammar_unavailable"
@@ -1251,6 +1255,7 @@
       "content_hash": "a2088a685fa36d76996bcf88a2ccfd5d368f7bd2781ab505be28a484bc3fd0fb",
       "size": 155,
       "mtime": 1795478400000000000,
+      "indexed_at": 1795478460000000000,
       "language": "typescript",
       "status": {
         "type": "grammar_unavailable"
@@ -1261,7 +1266,7 @@
     {
       "code": "stack_named_after_folder",
       "subject": "1611c6866d41bd23",
-      "message": "Stack billing-api takes its Compose name from the folder of ../billing-api/docker-compose.yml, and web-app's link names it; add a name to that compose file or the configuration."
+      "message": "stack \"billing-api\" takes its name from the folder of \"../billing-api/docker-compose.yml\", and a link of project \"web-app\" names it: add a name to that file or to the configuration"
     }
   ],
   "checkouts": [

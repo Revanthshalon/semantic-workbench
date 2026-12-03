@@ -37,7 +37,7 @@ pub struct RawLsp {
     pub enabled: Option<bool>,
     pub server: Option<String>,
     pub command: Option<Vec<String>>,
-    pub settings: Option<YamlMapping>,            // any mapping; the YAML crate's mapping type
+    pub settings: Option<YamlMapping>,            // any mapping; `serde_json::Map<String, serde_json::Value>`, see raw-configuration
     pub servers: Option<BTreeMap<String, RawLsp>>,
 }
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
@@ -76,6 +76,16 @@ pub struct RawLlm { pub provider: Option<String>, pub model: Option<String>, pub
 
 None. A reserved section of the wrong shape is a `SyntaxError` of [raw-configuration](./raw-configuration.md#errors).
 
+**Notice texts.** A notice is not an error. Each is a string of `Config.notices`, one per reserved section, in the order `lsp`, `semantic`, `environment`:
+
+| Section | Notice |
+|---|---|
+| `lsp`, at the top level or on any project | `reserved section "lsp" is read and not used` |
+| `semantic` | `reserved section "semantic" is read and not used` |
+| `projects[].environment`, on any project | `reserved section "environment" is read and not used` |
+
+`check -v` prints each as `notice: <text>` ([manage-output](../command-line/manage-output.md)).
+
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -85,6 +95,7 @@ None. A reserved section of the wrong shape is a `SyntaxError` of [raw-configura
 | `no_reserved_section_no_notice` | Unit | The Acme configuration gives no notice |
 | `reserved_section_of_the_wrong_shape_is_an_error` | Unit | `lsp: {python: {enabled: maybe}}` gives a `SyntaxError` |
 | `lsp_servers_take_the_same_fields` | Unit | `servers: {yaml: {server: yaml-language-server}, dockerfile: {enabled: false}}` parses |
+| `rule_cf22_notice_texts` | Unit | `templates/config.yml` gives `notices` equal to `["reserved section \"lsp\" is read and not used", "reserved section \"semantic\" is read and not used", "reserved section \"environment\" is read and not used"]`, in that order (CF22) |
 
 ## Out of scope (deferred)
 
@@ -98,6 +109,5 @@ None. A reserved section of the wrong shape is a `SyntaxError` of [raw-configura
 
 | Question | Blocks |
 |---|---|
-| The text of each notice | reserved-sections, manage-output |
 | Is `api_key_env` on a provider other than `claude` a problem, and under which rule? The source says "`claude` only" without a rule | reserved-sections |
 | Are the keys of `lsp.<language>` limited to `python` and `typescript`? | reserved-sections |

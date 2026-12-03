@@ -85,9 +85,12 @@ A project class carried on a topic or queue, as the code that sends or receives 
 
 ```rust
 // record/analysis.rs
+#[derive(serde::Serialize)]
 pub struct InferredType { pub node: NodeId, pub class: NodeId, pub evidence: NonZeroU32 }   // Y3 by type
+// `serde::Serialize` by hand: {"type": "binary" | "module" | "test", "node": id}
 pub enum Root { Binary(NodeId), Module(NodeId), Test(NodeId) }
 pub struct Reach { pub node: NodeId, pub root: Root }
+#[derive(serde::Serialize)]
 pub struct RoutePath {
     pub route: NodeId, pub binary: Option<NodeId>, pub method: HttpMethod, pub full_path: String,
     pub uses_defaults: bool, pub providers: Vec<NodeId>, pub tags: Vec<String>,
@@ -95,18 +98,25 @@ pub struct RoutePath {
 impl RoutePath { pub fn is_complete(&self) -> bool; }   // U2 by type: no `{?}` in full_path
 
 /// Route or topic candidates of a call that matched none or several: never exactly one (M2, G2).
+#[derive(serde::Serialize)]
+#[serde(transparent)]   // a list of ids
 pub struct Candidates(Vec<NodeId>);
 impl Candidates {
     pub fn new(ids: Vec<NodeId>, rule: RuleId) -> Result<Self, DomainError>;   // any RuleId, used only in the error; M2 or G2 in practice
     pub fn none() -> Self;
     pub fn as_slice(&self) -> &[NodeId];
 }
+#[derive(serde::Serialize)]
 pub struct UnmatchedHttpCall { pub from: NodeId, pub site: Site, pub method: HttpMethod, pub path: String, pub candidates: Candidates }
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum MessageDirection { Send, Receive }   // not `Direction`: that name is the store's Out | In | Both
+#[derive(serde::Serialize)]
 pub struct UnmatchedMessage {
     pub from: NodeId, pub site: Site, pub direction: MessageDirection, pub name: String,
     pub broker: Option<NodeId>, pub candidates: Candidates,
 }
+#[derive(serde::Serialize)]
 pub struct MessagePayload { pub topic: NodeId, pub node: NodeId, pub direction: MessageDirection, pub class: NodeId }
 ```
 

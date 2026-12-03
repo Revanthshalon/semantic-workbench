@@ -24,7 +24,7 @@ This module answers every question the command line and the UTCP manual can ask 
 | [node-view](./node-view.md) | `node`, `file`, `NodeView`, `FileView`, `NodeDetails` by kind | QY24 to QY26 | node-ref, source-blocks, callers-callees |
 | [callers-callees](./callers-callees.md) | `callers`, `callees`, `CallList`, `Call` with its site and `resolved_by` | QY27, QY28 | node-ref, walk |
 | [neighbors](./neighbors.md) | `neighbors`: any edge kinds, any direction | QY29 | node-ref, walk |
-| [impact](./impact.md) | `impact`: through the code, then through what runs, grouped by project, each entry with its chain | QY30 to QY38 | node-ref, walk |
+| [impact](./impact.md) | `impact`: through the code, then through what runs, grouped by scope, each entry with its chain | QY30 to QY38 | node-ref, walk |
 | [tests-to-run](./tests-to-run.md) | `tests_to_run`, `TestsFor`, `TestCase`, `TestList`: pytest node ids | QY39 to QY41 | node-ref, walk |
 | [contracts](./contracts.md) | The API contract and the event contract sections of `impact` | QY42 to QY45 | impact, tests-to-run |
 | [explore](./explore.md) | `explore`: entry nodes, flow, source within budgets, blast radius | QY46 to QY49 | search, source-blocks, impact |
@@ -40,7 +40,7 @@ These hold for every feature of the module. A feature repeats none of them.
 
 ### What a use case is
 
-- **One use case per question.** Each is an `async fn` that takes a `&QueryContext<S, F>` and the question's arguments, and returns `Result<Answer<T>, QueryError>` ([query-results](./query-results.md)).
+- **One use case per question.** Each is a plain `fn` that takes a `&QueryContext<S, F>` and the question's arguments, and returns `Result<Answer<T>, QueryError>` ([query-results](./query-results.md)).
 - **Ports only.** A use case reaches the store through `GraphStore` ([store-port](../storage/store-port.md)), and the files through `Files` ([index-workspace-layer](../workspace-indexing/index-workspace-layer.md)), defined by `workspace-indexing`. It knows no SQLite, no configuration file and no terminal.
 - **Nothing printed.** A use case returns values. Rendering text, choosing exit codes and writing `--json` belong to `command-line` ([read-output](../command-line/read-output.md), [json-output](../command-line/json-output.md)).
 - **Read only.** No use case writes the store, as [X1](../ground-rules/read-only-queries.md#rules) requires.
@@ -76,18 +76,19 @@ The defaults and ranges of every option are owned here, by [budgets](./budgets.m
 | Never-indexed store | Every query except `status` returns `QueryError::Store(StoreError::NotIndexed)`. `status` returns a report with `indexed_at == None` and no error ([QY5](./query-results.md#rules), [QY53](./status.md#rules)) |
 | `impact`'s depth | Limits the code part only, 2 by default, 1 to 10. The runtime part is always followed |
 | `callers` on a class | `Instantiates` edges count as calls |
-| Freshness cost | Each project's commit, then each file's size and mtime; a hash only when either differs or the file is racy |
+| Freshness cost | Files only, no Git: each recorded file's size and mtime, a hash only when either differs or the file is racy, and one walk of each project folder for new files. Freshness is `indexed_at`, `changed_files` and `new_files` |
 | A `Touched` file | Counts as unchanged. A query writes nothing, so its record waits for the next index |
 | Which files changed (Q7) | Every answer, `status` included, carries the number of changed files, not their list. The usage guide says "how many files have changed"; capability Q7's "which files changed since" is met by the count. Decided by the drafter, following the usage guide |
-| Truncation totals | A use case with a `limit` asks the store for `limit + 1` items. When it gets more than `limit`, it returns the first `limit` and `truncated` says there are more than `limit`; it does not count the exact total. Decided by the drafter, so that a node with thousands of callers costs one more row, not a count of them all |
-| `indexed_at` | ISO 8601 text in UTC, as the store's `StoreMeta` holds it. `freshness` converts it to nanoseconds since 1970 UTC for `check_file` |
+| Truncation totals | A use case with a `limit` sorts the whole result, keeps the first `limit`, and `truncated` says there are more than `limit` when it dropped any; it does not count the exact total. The store's reads have no order, so the cut is never made in the store ([QY2](./query-results.md#rules), [QY3](./query-results.md#rules)) |
+| Order | Store reads promise no order; every use case sorts. One location order and one order per list, in [QY3](./query-results.md#rules) |
+| `indexed_at` | ISO 8601 text in UTC, as the store's `StoreMeta` holds it. `freshness` reports it as it is. `check_file` does not use it: it uses each file record's own `indexed_at`, a number of nanoseconds since 1970 UTC |
 | A store file that does not exist | How `status` gets a store to read when `.workbench/graph.db` is missing is owned by [wiring](../command-line/wiring.md). The use cases only read the store they are given |
 
 ### Tech stack
 
 | Crate | Why |
 |---|---|
-| `serde` with `derive` | Every result type derives `Serialize`, so `--json` prints the `Answer` as it is |
+| `serde` with `derive` | Every result type derives `Serialize`, so `--json` prints the `Answer` as it is. The encoding of each type is the table in [json-output](../command-line/json-output.md#how-each-type-is-written) |
 
 No other crate is added by this module.
 
@@ -112,7 +113,7 @@ cargo test --locked use_cases::query::        # this module's tests only
 
 ### Testing strategy
 
-Every test is a unit test beside the code ([GR3](../ground-rules/README.md#shared-decisions)) and runs on `MemoryStore` seeded with `fixtures::acme()`, with an in-memory `Files` that holds the Acme Shop source. No test needs SQLite or an indexer. Level `Unit` below means exactly this. A test that needs a case Acme Shop lacks, such as a node with many callers, an import under `if TYPE_CHECKING:`, a sixth level of nested models or a file nothing imports, adds those nodes and edges to its own copy of the fixture, built through the constructors, and says so in its assertion. The Binary-level proof that a query leaves the store unchanged is [`queries_cannot_write`](../ground-rules/read-only-queries.md#success-criteria), owned by ground-rules.
+Every test is a unit test beside the code ([GR3](../ground-rules/README.md#shared-decisions)) and runs on `MemoryStore` seeded with `fixtures::acme()`, with an in-memory `Files` that holds the Acme Shop source. No test needs SQLite or an indexer. Level `Unit` below means exactly this. A test that proves a use case sorts runs it over `ReversedStore<S: GraphStore>`, a test-only wrapper in `src/use_cases/query/` that delegates every read of `GraphStore` to the store it wraps and reverses each `Vec` it returns. It is never built outside tests, and it is used only to prove that use cases sort (QY3). A test that needs a case Acme Shop lacks, such as a node with many callers, an import under `if TYPE_CHECKING:`, a sixth level of nested models or a file nothing imports, adds those nodes and edges to its own copy of the fixture, built through the constructors, and says so in its assertion. The Binary-level proof that a query leaves the store unchanged is [`queries_cannot_write`](../ground-rules/read-only-queries.md#success-criteria), owned by ground-rules.
 
 ### Boundaries
 
@@ -132,10 +133,10 @@ Every test is a unit test beside the code ([GR3](../ground-rules/README.md#share
 | Whether a file has changed (`check_file`, the racy-file rule) | `code-indexing` | Shared with `index`; freshness reuses it |
 | X1, and the test that queries leave the store unchanged | `ground-rules` | A ground rule of every command |
 | Building `ProjectRoots` from the configuration | `command-line` | The use cases take it built |
+| Moved projects: telling that a project is now on another commit than the one indexed | Later | Freshness uses files only. The checkouts that `status` prints are the ones stored at index time |
 
 ## Open questions
 
 | Question | Blocks |
 |---|---|
-| The exact text of the `truncated` notes that are not a `limit` (the walk's node budget, `explore`'s files left out, `file`'s lines left out) and of every `QueryError` message. No source gives one; the `limit` form is decided in [QY2](./query-results.md#rules) | Each feature's tests that assert such a message |
-| Several orderings are unset: callers and callees, neighbors, `impact`'s projects and entries, `deps`, `files`, and the nodes of one depth inside a walk | [QY3](./query-results.md#rules) for those features |
+| The orders of `explore`'s `flow` and `blast_radius`, of the contract sections, and of the lists inside `NodeDetails`. [QY3](./query-results.md#rules) settles every other list | QY3 for those lists |

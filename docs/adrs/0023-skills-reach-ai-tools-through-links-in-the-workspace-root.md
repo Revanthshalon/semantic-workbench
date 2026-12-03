@@ -33,4 +33,4 @@ Linking is opt-in: `workbench init --enable-shared-skills` makes the links on fi
 - The manual no longer lists skills, so step 8 has no skills task, and `build_manual` takes no skills.
 - The paths of each platform are a default. A platform that moves its skills folder needs a new release of `workbench`. `TO_REFINE`: confirm Copilot's folder, `.github/skills/`, against its documentation when this is built.
 
-Details: [modes.md](../modes.md#skills), [step 2](../implementation-plan/step-2-configuration.md#task-6-link-the-shared-skills).
+Details: [modes.md](../modes.md#skills), [skills spec](../spec/skills/README.md).

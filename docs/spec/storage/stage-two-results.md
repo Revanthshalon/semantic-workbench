@@ -12,13 +12,13 @@ Stage 2 runs after every file is in and every reference has been tried. It alway
 ## Interface
 
 ```rust
-async fn replace_analysis(&mut self, analysis: Analysis) -> Result<(), StoreError>;
+fn replace_analysis(&mut self, analysis: Analysis) -> Result<(), StoreError>;
 ```
 
 `Analysis` ([store-port](./store-port.md)), inside the index's transaction:
 
 1. Delete every stage 2 edge, every edge whose `resolved_by` is `Flow`, `RouteMatch`, `MessageMatch` or `CommandMatch`. Delete every row of `inferred_types`, `reach`, `route_paths` with their providers, `unmatched_http_calls`, `unmatched_messages` and `message_payloads`. Set `flow_resolved` back to `0` on every reference.
-2. Insert `flow_edges`, `requests`, `messages` (the `Sends` and `Receives` edges) and `invokes`; the payloads, the unmatched messages, the inferred types, the reach records, the route paths with their providers, and the unmatched HTTP calls. Set `flow_resolved` to `1` on each reference whose id is in `flow_resolved`. Insert `warnings`, without deleting any stored warning.
+2. Insert `flow_edges`, `requests`, `messages` (the `Sends` and `Receives` edges) and `invokes`; the payloads, the unmatched messages, the inferred types, the reach records, the route paths with their providers, and the unmatched HTTP calls. Set `flow_resolved` to `1` on each reference whose id is in `flow_resolved`. Insert `warnings`, without deleting any stored warning. Each inserted edge gets the stage of its list: `2b` for `flow_edges`, `2d` for `requests`, `2f` for `messages` and `invokes` ([row-mapping](./row-mapping.md#rules)).
 
 `edges_stage_two` serves step 1's delete.
 
@@ -43,7 +43,7 @@ async fn replace_analysis(&mut self, analysis: Analysis) -> Result<(), StoreErro
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A row of `analysis` is refused by the schema, such as a candidate list of exactly one | `StoreError::Backend` | `n/a` |
+| A row of `analysis` is refused by the schema, such as a candidate list of exactly one | `StoreError::Backend`, `store failed: <message>` | `n/a` |
 
 ## Success criteria
 

@@ -2,7 +2,7 @@
 
 Status: draft
 Module: [`utcp-manual`](./README.md)
-Capabilities: `M1`
+Capabilities: `M2`
 Depends on: [argument-safety](./argument-safety.md)
 
 ## Objective
@@ -38,12 +38,16 @@ pub fn print_manual<W: Write>(tools: &[ToolSpec], workspace: &Path, out: W) -> R
 #[derive(Debug, thiserror::Error)]
 pub enum ManualError {
     /// The workspace path is not absolute.
+    #[error("workspace path \"{path}\" is not absolute")]
     RelativeWorkspace { path: PathBuf },
     /// The workspace path holds a character that can end its quotes (UM15).
+    #[error("unsafe workspace path: {0}")]
     UnsafeWorkspace(SafetyError),
     /// A tool fails a check of argument-safety (UM14).
+    #[error("unsafe tool \"{tool}\": {source}")]
     UnsafeTool { tool: &'static str, source: SafetyError },
     /// Standard output could not be written.
+    #[error("cannot write the manual: {0}")]
     Write(std::io::Error),
 }
 ```
@@ -102,7 +106,7 @@ The values of each tool's `inputs` belong to [graph-tools](./graph-tools.md).
 
 **A path with spaces or letters outside ASCII.** `/home/you/acme shop/é` appears in every command as `--workspace "/home/you/acme shop/é"`: one value inside the quotes (UM5). The JSON encoder escapes nothing in it but what JSON needs.
 
-**A relative path.** `build_manual(tools, Path::new("acme/workspace"))` gives `ManualError::RelativeWorkspace { path: "acme/workspace" }` (UM5). The command makes the path absolute before it calls `build_manual` ([manual-command](./manual-command.md)), so a user never meets this error.
+**A relative path.** `build_manual(tools, Path::new("acme/workspace"))` gives `ManualError::RelativeWorkspace { path: "acme/workspace" }` (UM5). The command makes the path absolute before it calls `build_manual` ([command-line/manual-subcommand](../command-line/manual-subcommand.md)), so a user never meets this error.
 
 **A path that can end its quotes.** `/home/you/a"b` gives `ManualError::UnsafeWorkspace` ([UM15](./argument-safety.md)).
 
@@ -114,12 +118,12 @@ The values of each tool's `inputs` belong to [graph-tools](./graph-tools.md).
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| The workspace path is relative | `ManualError::RelativeWorkspace { path }` | `n/a` |
-| The workspace path holds `"`, `$`, a backtick, `\`, a newline or a NUL | `ManualError::UnsafeWorkspace(SafetyError)` | `n/a` |
-| A tool fails a safety check | `ManualError::UnsafeTool { tool, source }` | `n/a` |
-| Writing the output fails | `ManualError::Write(io::Error)` | `n/a` |
+| The workspace path is relative | `ManualError::RelativeWorkspace { path }`: `workspace path "<path>" is not absolute` | `n/a` |
+| The workspace path holds `"`, `$`, a backtick, `\`, a newline or a NUL | `ManualError::UnsafeWorkspace(SafetyError)`: `unsafe workspace path: <safety error>` | `n/a` |
+| A tool fails a safety check | `ManualError::UnsafeTool { tool, source }`: `unsafe tool "<tool>": <safety error>` | `n/a` |
+| Writing the output fails | `ManualError::Write(io::Error)`: `cannot write the manual: <io error>` | `n/a` |
 
-The exit codes these give through `workbench manual` belong to [manual-command](./manual-command.md).
+The exit codes these give through `workbench manual` belong to [command-line/manual-subcommand](../command-line/manual-subcommand.md).
 
 ## Success criteria
 
@@ -137,6 +141,7 @@ The exit codes these give through `workbench manual` belong to [manual-command](
 | `same_inputs_give_the_same_bytes` | Unit | Two `print_manual` calls with the same inputs write equal bytes (UM6) |
 | `output_is_one_json_document` | Unit | The written bytes parse as one JSON value, followed by exactly one `\n` (UM6) |
 | `unsafe_tool_refuses_the_whole_manual` | Unit | A list with one tool whose placeholder is unquoted gives `ManualError::UnsafeTool` naming it, and `print_manual` writes no bytes (UM6, [UM14](./argument-safety.md)) |
+| `manual_error_texts` | Unit | `RelativeWorkspace { path: "acme/workspace" }` is `workspace path "acme/workspace" is not absolute`; `UnsafeWorkspace` of `UnsafePath { path: "/a$b", character: '$' }` is `unsafe workspace path: "/a$b" holds the character '$'`; `UnsafeTool { tool: "impact", source: UnquotedPlaceholder { name: "node" } }` is `unsafe tool "impact": placeholder "node" is not alone inside double quotes` |
 
 ## Out of scope (deferred)
 

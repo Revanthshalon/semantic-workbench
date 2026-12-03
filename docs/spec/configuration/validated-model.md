@@ -69,10 +69,14 @@ The rules `validate` checks: CF2, CF24 and CF25 here; [CF3, CF4, CF20](./project
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| `version` other than `1` | `ConfigProblem { rule: Cf2, field: "version", .. }` | `1` |
-| Any rule broken | `Err(Vec<ConfigProblem>)` with every problem; `load` wraps it in `ConfigError::Invalid` ([loading](./loading.md)) | `1` |
+Every message is an exact template, and a problem prints as `<field>: <message> (<rule id>)` ([config-errors](./config-errors.md#messages)). `<list>` is the allowed names, each in double quotes, joined by `, ` and ` or ` before the last.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| `version` other than `1` | `ConfigProblem { rule: Cf2, .. }` | `version`: `must be 1, not <version>` | `1` |
+| A value outside its list | `ConfigProblem { rule: Cf25, .. }` | The value's field: `"<value>" is not one of <list>`. The lists are `language`: `"python" or "typescript"`; `dependency_manager`: `"poetry", "uv", "npm", "pnpm", "yarn" or "bun"`; `framework`: `"fastapi", "angular" or "none"`; `scope`: `"build" or "dev"`; `via`: `"http", "grpc", "topic", "queue" or "database"`; `role`: `"publish" or "subscribe"`; `provider`: `"copilot-cli", "ollama" or "claude"` | `1` |
+| A malformed `RelPath` field | `ConfigProblem { rule: Cf25, .. }` | The path's field: `"<path>" is not a plain relative path: no leading "./" or "/", no "..", and not empty` | `1` |
+| Any rule broken | `Err(Vec<ConfigProblem>)` with every problem; `load` wraps it in `ConfigError::Invalid` ([loading](./loading.md)) | One line per problem | `1` |
 
 ## Success criteria
 
@@ -88,6 +92,8 @@ The rules `validate` checks: CF2, CF24 and CF25 here; [CF3, CF4, CF20](./project
 | `rule_cf25_is_reported_with_other_problems` | Unit | A file with `language: ruby` and `version: 2` gives two problems, `Cf2` and `Cf25` (CF24) |
 | `every_problem_is_reported` | Unit | A file breaking CF3, CF7 and CF11 gives three problems, with rules `Cf3`, `Cf7` and `Cf11` (CF24) |
 | `validate_applies_the_defaults` | Unit | The Acme configuration gives `discover: true` on every project, backend `Sqlite`, path `.workbench/graph.db`, `flow_rounds` `10` |
+| `rule_cf2_message_text` | Unit | `version: 2` prints `version: must be 1, not 2 (CF2)` |
+| `rule_cf25_message_text` | Unit | `language: ruby` prints `projects[0].language: "ruby" is not one of "python" or "typescript" (CF25)`; `entry: ./x` prints `projects[0].binaries[0].entry: "./x" is not a plain relative path: no leading "./" or "/", no "..", and not empty (CF25)` |
 
 ## Out of scope (deferred)
 

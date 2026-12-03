@@ -46,7 +46,7 @@ The data is part of the kind, as an edge's is, so a kind can never carry another
 |---|---|
 | `Project` | `ProjectData { language }`: the project's main language, from the configuration |
 | `Binary` | `BinaryData { framework, framework_source }` |
-| `Service`, `ExternalService` | `ServiceData { hosts, aliases }`: the `container_name`, and the aliases per network (N11) |
+| `Service`, `ExternalService` | `ServiceData`, built by `ServiceData::new(hosts, aliases)`: the `container_name`, and the aliases per network (N11) |
 | `Workspace`, `Stack`, `Network`, `Topic`, `Queue` | none |
 | `Function`, `Method`, `Property` | `Callable { doc, signature, visibility, is_async, is_static, is_abstract, is_exported, decorators, type_parameters, return_type, role }` |
 | `Class`, `Struct`, `Interface`, `Trait`, `Protocol`, `Enum`, `Union`, `TypeAlias`, `Component` | `TypeDecl { doc, signature, visibility, is_abstract, is_exported, decorators, type_parameters, role }` |
@@ -62,7 +62,7 @@ The data types and their fields are defined in [node-data](./node-data.md).
 ```rust
 // node/kind.rs
 /// A node's kind, holding the kind's own data (rule N8 by type).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // not serialised itself: `Node` writes `kind` (the `NodeKindName`) and `data` (the variant's data)
 pub enum NodeKind {
     // code
     File(Doc), Module(Doc), Namespace(Doc),
@@ -82,7 +82,8 @@ impl NodeKind {
 }
 
 /// The same 33 kinds without data: for ids, filters, storage and rule tables.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NodeKindName { File, Module, /* ... one per NodeKind variant ... */ Queue }
 impl NodeKindName {
     pub const ALL: [NodeKindName; 33];

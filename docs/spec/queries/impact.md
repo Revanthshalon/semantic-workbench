@@ -14,31 +14,33 @@ Depends on: [node-ref](./node-ref.md), [walk](./walk.md)
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ImpactResult {
-    pub by_project: Vec<ProjectImpact>,
+    pub by_scope: Vec<ScopeImpact>,
     pub tests: Vec<Location>,
     pub api_contract: Option<ApiContract>,       // contracts.md
     pub event_contract: Option<EventContract>,   // contracts.md
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct ProjectImpact { pub project: ProjectId, pub entries: Vec<ImpactEntry> }
+/// The entries whose node is in `scope`.
+pub struct ScopeImpact { pub scope: Scope, pub entries: Vec<ImpactEntry> }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ImpactEntry { pub node: Location, pub chain: Vec<ImpactStep>, pub fallback: bool }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ImpactStep {
     Edge { edge: Edge, type_only: bool },
     CrossesTopic { send: Edge, topic: Location, receive: Edge },
     ReachedBy { root: Root },
 }
 
-pub async fn impact<S: GraphStore, F: Files>(
+pub fn impact<S: GraphStore, F: Files>(
     ctx: &QueryContext<S, F>, node: &NodeRef, depth: Option<u32>,
 ) -> Result<Answer<ImpactResult>, QueryError>;
 ```
 
-`depth` limits the code part only: 2 by default, 1 to 10 ([budgets](./budgets.md)). Reach records are read through [reading-analysis](../storage/reading-analysis.md); what reach follows is [reach](../code-indexing/reach.md)'s. `api_contract` and `event_contract` are filled by [contracts](./contracts.md); `tests` is filled here ([QY38](#rules)).
+`impact` takes exactly one node. Several nodes, or a file, are taken only by `tests_to_run` ([tests-to-run](./tests-to-run.md)); the command line refuses them without `--tests` ([command-line/command-tree](../command-line/command-tree.md), CL5). `depth` limits the code part only: 2 by default, 1 to 10 ([budgets](./budgets.md)). Reach records are read through [reading-analysis](../storage/reading-analysis.md); what reach follows is [reach](../code-indexing/reach.md)'s. `api_contract` and `event_contract` are filled by [contracts](./contracts.md); `tests` is filled here ([QY38](#rules)).
 
 ## Rules
 
@@ -51,12 +53,12 @@ pub async fn impact<S: GraphStore, F: Files>(
 | QY34 | A node with a `Sends` edge to a topic or queue reaches every node with a `Receives` edge from the same topic or queue, in any project. The step is a `CrossesTopic` step | Command |
 | QY35 | From each binary, the declared links are followed: the topics and queues it `Publishes`, and from each the binaries and projects that `Subscribes`; and the binaries and projects that `ConnectsTo` one of its services or its project | Command |
 | QY36 | Each entry holds the chain of steps that led to it from the node. Each `Edge` step keeps its edge, so its provenance and `resolved_by` can be shown. A step over an `Imports` edge with `type_only` has `type_only == true` | Command |
-| QY37 | Entries are grouped by project, and a project holds each node once | Command |
+| QY37 | Entries are grouped by the `Scope` of their node, in a `ScopeImpact`, and a scope holds each node once. Groups are ordered: `Project` scopes by project id, then `Stack` scopes by stack name, then the `Workspace` scope. The entries of one group are in the location order of the node ([QY3](./query-results.md#rules)). The `Location` of an entry is built after the sort | Command |
 | QY38 | `tests` lists the test files whose test root reaches an affected node, by file | Command |
 
 ## Behaviour
 
-**The six steps.** `impact shared-api:shared_api.models.Invoice` gives entries in `shared-api`, `billing-api`, `ledger-api` and `web-app` (QY37). The walk of the graph model is in it ([graph-validation](../graph-model/graph-validation.md#the-acme-shop-graph)):
+**The six steps.** `impact shared-api:shared_api.models.Invoice` gives entries in the project scopes `billing-api`, `ledger-api`, `shared-api` and `web-app`, then in the stack scope `billing-api`, whose group holds Service `api` (QY37). The walk of the graph model is in it ([graph-validation](../graph-model/graph-validation.md#the-acme-shop-graph)):
 
 1. Class `Invoice` is the start.
 2. `Imports` edges, inwards, reach files of `billing-api` and `ledger-api`, among them billing's `worker.py` and `api.py` (QY30). Each step's provenance is `TreeSitter`.
@@ -98,7 +100,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 
 | Test | Level | Asserts |
 |---|---|---|
-| `invoice_reaches_all_four_projects` | Unit | `by_project` has `shared-api`, `billing-api`, `ledger-api` and `web-app` (QY37) |
+| `invoice_reaches_all_four_projects` | Unit | `by_scope` holds a `Project` group for each of `shared-api`, `billing-api`, `ledger-api` and `web-app`, and the `Stack(billing-api)` group holds Service `api` (QY37) |
 | `the_six_steps_of_the_graph_model_walk_are_present` | Unit | The chain to Binary `consumer` is `Imports`, `ReachedBy(worker)`, `Publishes`, `Subscribes`; the chain to Binary `admin` ends in `Runs`, `ConnectsTo` (QY32, QY35, QY36) |
 | `each_step_carries_its_provenance` | Unit | The `Imports` step's edge is `TreeSitter`; the `Publishes` step's edge is `Declared` (QY36) |
 | `depth_limits_only_the_code_part` | Unit | With `depth = 1`, a caller of a caller is absent, and `consumer` is still present (QY31) |
@@ -111,6 +113,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 | `send_crosses_the_topic_to_its_handlers` | Unit | `send_invoice` reaches ledger's `run_consume`, through a `CrossesTopic` step on `kafka/invoice.created` (QY34) |
 | `type_only_step_is_labelled` | Unit | An import under `if TYPE_CHECKING:` added to the fixture gives a step with `type_only == true` (QY36) |
 | `each_step_shows_provenance_and_resolved_by` | Unit | The `Requests` step shows `TreeSitter` and `RouteMatch` (QY36) |
+| `impact_orders_projects_by_id_and_entries_by_location` | Unit | `impact` of `shared_api.models.Invoice` with `depth = 1`: `by_scope` begins with the `Project` groups `billing-api`, `ledger-api`, `shared-api`, `web-app`, in that order, and every `Stack` group comes after the last `Project` group and before any `Workspace` group. In `billing-api`, the entries reached by the code walk come in this order: File `src/billing/outbox.py`, Parameter `billing.outbox.record.invoice`, File `src/billing/routes/invoices.py`, Route `get_invoice@GET /{invoice_id}`, Function `get_invoice`, Route `create_invoice@POST /`, Function `create_invoice`, File `src/billing/worker.py`, Parameter `billing.worker.send_invoice.invoice`. In `ledger-api`: File `src/ledger/clients.py`, Function `ledger.clients.fetch_invoice`, File `src/ledger/consumer.py`, Parameter `ledger.consumer.record_entry.invoice` (QY37) |
 | `affected_tests_are_listed_by_file` | Unit | `impact` on `process` lists `tests/test_services.py` under `tests` (QY38) |
 | `node_with_no_dependents_gives_only_its_own_project` | Unit | One project, and no error (QY4) |
 
@@ -126,10 +129,7 @@ pub async fn impact<S: GraphStore, F: Files>(
 
 | Question | Blocks |
 |---|---|
-| Where a node in a `Stack` or `Workspace` scope, such as Service `api` of stack `billing-api` or Topic `kafka/invoice.created`, is grouped, since entries are grouped by project | `ProjectImpact`'s key, QY37 |
 | Which chain an entry keeps when a node is reached several ways (shortest, first found) | QY37, QY3 |
 | What a `Module` root means for QY32: which binaries run a node reached only from a named module | QY32 for named modules |
 | How "services that run the binary with no command words" is read from the graph (a `Runs` with no `Invokes`, or the service's command line) | QY33 |
 | Whether the receivers reached across a topic are walked on through the code part, and whether that walk counts against `depth` | QY34 with QY31 |
-| The order of projects and of entries in each | QY3 for `impact` |
-| The text of `truncated` when the walk budget cuts `impact` short | QY2 for `impact` |

@@ -17,7 +17,7 @@ The class of a value, for this feature:
 
 | Value | Its class |
 |---|---|
-| A node with exactly one resolved `TypeOf` edge | That class: `Annotation` |
+| A node with exactly one resolved `TypeOf` edge whose annotation is a bare dotted name, `Optional[X]` or `X \| None` (RS18) | That class: `Annotation` |
 | A name bound once to `Call(C)`, `C` resolving to a class kind | `C`: `LocalInference` |
 | A name bound once to `Call(f)`, `f` resolving to a callable with exactly one resolved `Returns` edge | That class: `LocalInference` |
 
@@ -25,7 +25,7 @@ The class of a value, for this feature:
 
 | Id | Rule | Enforced |
 |---|---|---|
-| RS18 | A reference whose receiver is a `Parameter`, `Field`, `Variable` or `Constant` with exactly one resolved `TypeOf` edge resolves to the member of that class, with `resolved_by: Annotation`. This covers `def pay(invoice: Invoice): invoice.total()` and `self.repo.save()` when the class annotates `repo: Repo` | Indexer |
+| RS18 | A reference whose receiver is a `Parameter`, `Field`, `Variable` or `Constant` with exactly one resolved `TypeOf` edge resolves to the member of that class, with `resolved_by: Annotation`, when its annotation is a bare dotted name (`Invoice`, `models.Invoice`), `Optional[X]`, or `X \| None` (also `None \| X`). Any other annotation, such as `list[X]`, `dict[K, V]`, or a string annotation that is not a bare name, leaves the receiver untyped for 2a: the reference stays unresolved for 2b, where [flow typing](./flow-types.md) (FT3) handles element types. This covers `def pay(invoice: Invoice): invoice.total()` and `self.repo.save()` when the class annotates `repo: Repo` | Indexer |
 | RS19 | A name bound once (exactly one binding with that `in` and name) to `Call(name)` takes the class that `name` resolves to, or, when `name` resolves to a callable with exactly one resolved `Returns` edge, that class. A reference on it resolves to the member, with `resolved_by: LocalInference`. This holds in a function, at module level, and for a field set once (`self.repo = InvoiceRepo()`) | Indexer |
 | RS20 | A name bound once to `partial(f, ...)` or `functools.partial(f, ...)`, with `partial` imported from `functools`, calls `f` when it is called: the call resolves to `f`, with `resolved_by: LocalInference`. The call's arguments follow the ones given to `partial` for 2b | Indexer |
 | RS21 | A member not found in a class is looked up in its resolved bases, in Python's method resolution order. A member found that way gives `resolved_by: Inherited`, in place of the rule that found the class | Indexer |
@@ -53,6 +53,7 @@ None.
 |---|---|---|
 | `rule_rs18_call_through_an_annotation` | Unit | `invoice.total()` with `invoice: Invoice` ends at `Invoice.total`, `Annotation` |
 | `rule_rs18_field_annotation` | Unit | `repo: Repo` in the class, `self.repo.save()` ends at `Repo.save`, `Annotation` |
+| `rs18_ignores_list_annotation` | Unit | `repos: list[InvoiceRepo]` as a parameter, then `repos.save()`: no edge with `resolved_by: Annotation` exists, and the reference stays unresolved after 2a |
 | `rule_rs19_name_bound_once` | Unit | `x = Invoice(); x.total()` ends at `Invoice.total`, `LocalInference` |
 | `rule_rs19_name_bound_twice_stays_unresolved` | Unit | `x = Invoice(); x = Other(); x.total()` stays unresolved after 2a |
 | `rule_rs19_field_set_once` | Unit | `self.repo = InvoiceRepo()` then `self.repo.save()` ends at `InvoiceRepo.save`, `LocalInference` |

@@ -20,4 +20,4 @@ A service built from a project usually takes its command line from its Dockerfil
 - A missing or unreadable Dockerfile raises `DockerfileUnreadable`, and the service is matched as if it had none.
 - A command line given by an outside base image cannot be read, because only the workspace's own files are.
 
-Details: [python-parsing.md](../python-parsing.md#the-command-a-service-runs), [step 4](../implementation-plan/step-4-workspace-indexing.md).
+Details: [python-parsing.md](../python-parsing.md#the-command-a-service-runs), [workspace-indexing spec](../spec/workspace-indexing/README.md).

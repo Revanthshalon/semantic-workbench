@@ -18,15 +18,19 @@ A file record exists for each source file the indexer has read. It decides wheth
 | `content_hash` | `ContentHash` | The hash of the file's bytes when it was read |
 | `size` | number | The file's size in bytes when it was read |
 | `mtime` | number | The file's modification time when it was read, in nanoseconds since 1970 UTC |
+| `indexed_at` | number | When the index that last wrote this record started, in nanoseconds since 1970 UTC. It is this file's own time, not the store's: the racy-file rule compares `mtime` with it |
 | `language` | `Language` | Detected from the file |
 | `status` | `ParseStatus` | `Parsed`, `Failed` with a message, or `GrammarUnavailable` |
 
 ```rust
 // record/file.rs. No rule of its own: public fields.
+#[derive(serde::Serialize)]
 pub struct FileRecord {
     pub project: ProjectId, pub path: RelPath, pub content_hash: ContentHash,
-    pub size: u64, pub mtime: i64, pub language: Language, pub status: ParseStatus,   // mtime in nanoseconds since 1970 UTC
+    pub size: u64, pub mtime: i64, pub indexed_at: i64, pub language: Language, pub status: ParseStatus,   // mtime and indexed_at in nanoseconds since 1970 UTC
 }
+#[derive(serde::Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum ParseStatus { Parsed, Failed { message: String }, GrammarUnavailable }
 ```
 
@@ -45,7 +49,7 @@ pub enum ParseStatus { Parsed, Failed { message: String }, GrammarUnavailable }
 
 ## Behaviour
 
-The content hash decides whether a file has changed. The size and mtime let that be answered without reading the file, unless the file is racy. When a file's hash still matches, `index` writes its new size and mtime into the record.
+The content hash decides whether a file has changed. The size and mtime let that be answered without reading the file, unless the file is racy. When a file's hash still matches, `index` writes its new size and mtime into the record, and the start time of that index as its `indexed_at`. A record that `check_file` trusts without reading the file keeps its `indexed_at`.
 
 A file that fails to parse is not a warning; its file record holds that.
 

@@ -50,7 +50,6 @@ Start with the product vision. Every other page follows from it.
 | [Graph model](docs/graph-model.md) | Why does the graph look the way it does? |
 | [Domain model](docs/domain-model.md) | Which types and rules are implemented and validated against? |
 | [Storage model](docs/storage-model.md) | How is the graph kept in SQLite? |
-| [Implementation plan](docs/implementation-plan/00-overview.md) | Who builds what, in which order, and what can be built at once? |
 | [Decision records](docs/adrs/) | Which decisions were made, and why? |
 | [Glossary](docs/GLOSSARY.md) | What does each term mean? |
 
@@ -86,7 +85,7 @@ The code is Rust, edition 2024, and needs Rust 1.100 or later. The binary is cal
 
 ## Contributing
 
-The work is cut into slices that can be built side by side, each one pull request. Pick one from the [slice table](docs/implementation-plan/00-overview.md#the-slices) whose needs are already merged.
+The work is cut into modules, each with a spec in [docs/spec/](docs/spec/). Pick a module spec from the [capability map](docs/spec/capability-map.md) whose dependencies are already built, and send each change as its own pull request.
 
 Before every commit:
 

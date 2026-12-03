@@ -5,7 +5,7 @@ Every agent builds against this file. Root: this folder (`acme-graph/`).
 - `src/` the complete example source: one folder per project (`shared-api`, `billing-api`, `ledger-api`, `web-app`). Do not edit it.
 - `lib/ids.py` BLAKE3 and the id encoding. Import it; never reimplement ids. `node_id(scope_type, scope_name, path, kind, qualified_name, ordinal)`, `reference_id(...)`, `content_hash(bytes)`.
 - `out/` where each agent writes its JSON. One file per agent, never another agent's.
-- Spec, in the repository at `../../docs/`: `domain-model.md` (types, rules), `python-parsing.md` (what Python gives, stage 1 and stage 2), `example-workspace.md` (Acme Shop, its compose files, Dockerfiles, configuration), `graph-model.md`, `implementation-plan/step-1-domain-types.md` (Rust shapes, id bytes). Read-only.
+- Spec, in the repository at `../../docs/`: `domain-model.md` (types, rules), `python-parsing.md` (what Python gives, stage 1 and stage 2), `example-workspace.md` (Acme Shop, its compose files, Dockerfiles, configuration), `graph-model.md`, `spec/graph-model/` (Rust shapes, id bytes). Read-only.
 
 ## JSON conventions
 
@@ -71,7 +71,7 @@ Edge data: `imports {specifier, alias, type_only}`, `depends_on {scope}`, `conne
 ### Records
 
 ```json
-"files":      [{"project","path","content_hash","size","mtime","language","status": {"type": "parsed"} | {"type": "grammar_unavailable"} | {"type": "failed","message"}}],
+"files":      [{"project","path","content_hash","size","mtime","indexed_at","language","status": {"type": "parsed"} | {"type": "grammar_unavailable"} | {"type": "failed","message"}}],
 "references": [{"id","from","name","kind","data","site","flow_resolved": false}],
 "call_sites": [{"from","site","callee","arguments": [{"slot": {"position": 0} | {"keyword": "func"}, "shape": <Shape>}]}],
 "bindings":   [{"within","name","site","shape"}],
@@ -88,7 +88,7 @@ Edge data: `imports {specifier, alias, type_only}`, `depends_on {scope}`, `conne
 
 `Shape`: `{"type":"call","name"}`, `{"type":"name","name"}`, `{"type":"text","value"}`, `{"type":"template","parts":[...]}`, `{"type":"item","name","accessor"}`, `{"type":"collection","kind","elements":[...]}`, `{"type":"spread","name"}`, `{"type":"literal","kind": "number"|"bytes"|"bool"|"null"}`, `{"type":"other"}`.
 
-`mtime`: in nanoseconds since 1970 UTC. Use `1795478400000000000` (2026-11-24 00:00 UTC) for every file, so the output is stable.
+`mtime`: in nanoseconds since 1970 UTC. Use `1795478400000000000` (2026-11-24 00:00 UTC) for every file, so the output is stable. `indexed_at`: the start of the index that wrote the record, in nanoseconds since 1970 UTC, per file (spec: `docs/spec/graph-model/file-records.md`). Use `1795478460000000000`, one minute after `mtime`, so no file is racy.
 
 ## How the spec is read here
 

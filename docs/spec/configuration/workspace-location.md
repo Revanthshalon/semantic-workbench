@@ -28,8 +28,10 @@ pub fn locate(flag: Option<&Path>, env: Option<&OsStr>, cwd: &Path) -> Result<Wo
 #[derive(Debug, thiserror::Error)]
 pub enum LocateError {
     /// None of the flag, the variable, the current folder or its parents gives a workspace.
+    #[error("no workspace found: use \"--workspace\", set \"WORKBENCH_WORKSPACE\", or run inside a folder that holds \".workbench\"")]
     NotFound,
     /// `--workspace` names a folder with no `.workbench/` folder in it.
+    #[error("\"{path}\" is not a workspace: it has no \".workbench\" folder")]
     NotAWorkspace { path: PathBuf },
 }
 ```
@@ -58,10 +60,10 @@ pub enum LocateError {
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| No workspace from the flag, the variable, the current folder or its parents | `LocateError::NotFound`; the text says `no workspace found` and names `--workspace` and `WORKBENCH_WORKSPACE` | `1` |
-| `--workspace` names a folder with no `.workbench/` | `LocateError::NotAWorkspace { path }`, naming the folder | `1` |
+| Condition | Error or code | Text | Exit code |
+|---|---|---|---|
+| No workspace from the flag, the variable, the current folder or its parents | `LocateError::NotFound` | `no workspace found: use "--workspace", set "WORKBENCH_WORKSPACE", or run inside a folder that holds ".workbench"` | `1` |
+| `--workspace` names a folder with no `.workbench/` | `LocateError::NotAWorkspace { path }` | `"<path>" is not a workspace: it has no ".workbench" folder` | `1` |
 
 ## Success criteria
 
@@ -72,8 +74,8 @@ pub enum LocateError {
 | `cwd_is_used_when_it_holds_dot_workbench` | Unit | With no flag and no variable, a current folder holding `.workbench/` is returned (WL1) |
 | `nearest_parent_wins` | Unit | From `a/b/c`, with `.workbench/` in `a` and in `a/b`, `a/b` is returned (WL1) |
 | `config_file_is_under_dot_workbench` | Unit | `config_file()` of root `r` is `r/.workbench/config.yml` |
-| `flag_without_dot_workbench_is_an_error` | Unit | `--workspace` at a folder with no `.workbench/` gives `LocateError::NotAWorkspace` naming the folder, while the current folder is a workspace (WL2) |
-| `nothing_found_names_the_flag_and_the_variable` | Unit | With no flag, no variable and no `.workbench/` above the current folder, the `LocateError::NotFound` text contains `no workspace found`, `--workspace` and `WORKBENCH_WORKSPACE` (WL3) |
+| `flag_without_dot_workbench_is_an_error` | Unit | `--workspace` at a folder with no `.workbench/` gives `LocateError::NotAWorkspace`, whose text for the folder `/tmp/x` is `"/tmp/x" is not a workspace: it has no ".workbench" folder`, while the current folder is a workspace (WL2) |
+| `nothing_found_names_the_flag_and_the_variable` | Unit | With no flag, no variable and no `.workbench/` above the current folder, the `LocateError::NotFound` text is `no workspace found: use "--workspace", set "WORKBENCH_WORKSPACE", or run inside a folder that holds ".workbench"` (WL3) |
 | `no_workspace_exits_1_and_names_the_flag` | Binary | Running a query in a temporary folder with no workspace above it exits `1`, and standard error holds `--workspace` (WL3, [X3](../ground-rules/exit-codes.md#rules)) |
 
 The binary test runs through the command line's [wiring](../command-line/wiring.md).
@@ -91,4 +93,3 @@ The binary test runs through the command line's [wiring](../command-line/wiring.
 | `WORKBENCH_WORKSPACE` naming a folder with no `.workbench/`: is it `NotAWorkspace`, as for the flag, or does `locate` go on to the current folder? | workspace-location |
 | Is an empty `WORKBENCH_WORKSPACE` treated as unset? | workspace-location |
 | Is a relative `--workspace` or `WORKBENCH_WORKSPACE` resolved against `cwd`, and is the root returned as written or made absolute? | workspace-location |
-| The full text of `LocateError::NotFound` and `LocateError::NotAWorkspace`. The sources fix only `no workspace found`, the two names, and that `NotAWorkspace` names the folder | workspace-location, manage-output |

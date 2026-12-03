@@ -18,7 +18,7 @@ This feature defines the one error type of `src/domain`, the kinds of value that
 /// so that a test or a log line can name any of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RuleId {
-    N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11,
+    N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12,
     E1, E2, E3, E4, E5, E6, E7, E8, E9, E10, E11, E12, E13,
     T1, T2, T3, T4, T5,
     F1, F2, F3, F4,

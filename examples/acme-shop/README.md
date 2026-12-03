@@ -186,7 +186,7 @@ Ids in this README come from `site/graph.json`. [SCHEMA.md](./SCHEMA.md) says ho
 |---|---|
 | `src/` | The workspace: four projects, the shared compose file and `.workbench/config.yml`. The Python is the code of `example-workspace.md`, plus the definitions it only implies (`InvoiceRow`, `InvoiceIn`, `Settings`, `Base`, `EntryIn`, `BILLING_URL`) |
 | `SCHEMA.md` | The JSON contract every script writes to, and how the spec is read where it leaves a choice |
-| `lib/ids.py` | BLAKE3 in pure Python, checked against the official test vectors, and the id encoding of [step 1](../../docs/implementation-plan/step-1-domain-types.md#task-2-ids-and-hashes) |
+| `lib/ids.py` | BLAKE3 in pure Python, checked against the official test vectors, and the id encoding of the [graph-model spec](../../docs/spec/graph-model/README.md) |
 | `workspace.py` | The workspace layer: 27 nodes, 54 edges, the `main.ts` file record, the workspace warning and the checkouts |
 | `stage1.py` | Stage 1, with Python's `ast` instead of tree-sitter: code nodes, `Contains` edges, unresolved references, call sites, bindings, returns, file records |
 | `stage2.py` | Stage 2: resolution (2a), types from callers (2b), route paths (2c), HTTP matches (2d), reach (2e), messages and commands (2f) |
@@ -232,7 +232,7 @@ The scripts are an executable copy of the spec, and their output is the answer t
 
 | When | Use |
 |---|---|
-| Writing `NodeId` (step 1, task 2) | `lib/ids.py` gives the expected id of any node, so `known_inputs_give_a_known_id` tests real values. The workspace node is `node_id("workspace", "", "", "workspace", "workspace", 0)` = `cf04ba99fe901113` |
+| Writing `NodeId` (graph-model spec) | `lib/ids.py` gives the expected id of any node, so `known_inputs_give_a_known_id` tests real values. The workspace node is `node_id("workspace", "", "", "workspace", "workspace", 0)` = `cf04ba99fe901113` |
 | Writing the fixtures (step 1, task 10) | `site/graph.json` is the expected graph. `acme_workspace_layer()` must give its 27 workspace nodes and 54 workspace edges with the same ids; every node `acme()` holds must have the id given there |
 | Writing the Python reader (step 5) | `out/stage1.json` is the expected stage 1 output per file: nodes, `Contains` edges, unresolved references, call sites, bindings and returns. `out/stage2.json` is the expected stage 2 output. Both use the same line and column convention as tree-sitter |
 | Writing the queries (step 6) | `site/graph.json` answers the Acme questions the query tests ask: who reaches a node, which tests to run, which route a call matches |

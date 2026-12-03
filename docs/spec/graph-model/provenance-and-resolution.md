@@ -54,9 +54,10 @@ Resolution storage names, in the order above: `import`, `self_member`, `same_fil
 
 ```rust
 // edge/provenance.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // `serde::Serialize` by hand: the snake-case name as a string; `Declared` is "declared", and its note is written by `Edge` as `note`
 pub enum Provenance { TreeSitter, Scip, Manifest, Compose, Dockerfile, Declared { note: Option<String> }, Heuristic }  // E4 by type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Resolution {
     Import, SelfMember, SameFile, Project, CrossProject, ReExport, Annotation,
     LocalInference, Inherited, Flow, Framework, RouteMatch, MessageMatch, CommandMatch,
@@ -69,7 +70,7 @@ pub enum Resolution {
 |---|---|---|
 | E3 | The provenance suits the kind, as in the provenance table | Build |
 | E4 | `note` appears only on a `Declared` edge | Type |
-| E13 | `resolved_by` is given only on a code edge with provenance `TreeSitter` or `Scip`, and on `Invokes` (provenance `Compose` or `Dockerfile`). `Flow` is given only on `Calls` and `Instantiates`. `Framework` is given only on `Mounts`, `Handles` and `Injects`, and those three always have it. `RouteMatch` is given only on `Requests`, `MessageMatch` only on `Sends` and `Receives`, and `CommandMatch` only on `Invokes`, and each of those kinds always has its value | Build |
+| E13 | `resolved_by` is given only on a code edge with provenance `TreeSitter` or `Scip`, and on `Invokes` (provenance `Compose` or `Dockerfile`). `Flow` is given only on `Calls` and `Instantiates`. `Framework` is given only on `Mounts`, `Handles` and `Injects`, and those three always have it. An `Exports` edge never has `Framework`: it keeps the `resolved_by` of the lookup step that found its target ([RS28](../code-indexing/name-lookup.md)). `RouteMatch` is given only on `Requests`, `MessageMatch` only on `Sends` and `Receives`, and `CommandMatch` only on `Invokes`, and each of those kinds always has its value | Build |
 
 ## Behaviour
 

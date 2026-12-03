@@ -65,8 +65,9 @@ A configuration `services` mapping is defined in [stacks of configuration](../co
 | WV9 | `Runs` gives a `Runs` edge from the service to the binary, and `BuiltFrom` a `BuiltFrom` edge from the service to the project, each with the role's provenance | Indexer |
 | CF14 | Every key under a stack's `services` in the configuration is a service in that stack's files. A key that is not gives a `ConfigProblem` with `ConfigRule::Cf14` | Indexer |
 | CF16 | When a shared stack gives `projects`, a service mapped to a project in it has that project in the list. One that does not gives a `ConfigProblem` with `ConfigRule::Cf16` | Indexer |
+| E10 | A `Runs` edge leads to a binary of the project whose folder the service is built from. Service matching is where the build context is known, so it only ever gives `Runs { project, binary }` with the binary taken from `project`'s own binaries (WV1, WV3, WV4). `Graph::validate` cannot check it, since `ServiceData` holds no build context. Its id is in `RuleId` ([errors-and-rule-ids](../graph-model/errors-and-rule-ids.md)) | Indexer |
 
-CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) and [E10](../graph-model/graph-validation.md#edge-rules) hold for what this feature gives.
+CF14 and CF16 are the configuration guide's rules 14 and 16, checked here because they need the compose files. CF26, the rule of WV7, has no number in the guide; [configuration](../configuration/README.md#rule-ids) defines it and this feature owns it. The tests of WV8 and WV9 run through `build_workspace_layer` ([workspace-layer](./workspace-layer.md)). [E8](../graph-model/graph-validation.md#edge-rules) holds for what this feature gives. E10 is owned here, and its test runs through `match_services`.
 
 ## Behaviour
 
@@ -95,10 +96,19 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A configuration `services` key that the stack's files do not name | `ConfigProblem { rule: ConfigRule::Cf14, .. }` | `n/a` |
-| A shared-stack mapping to a project not in the stack's `projects` | `ConfigProblem { rule: ConfigRule::Cf16, .. }` | `n/a` |
-| A build context with a variable and no mapping | A `ConfigProblem` naming the service; its rule is open | `n/a` |
+| A configuration `services` key that the stack's files do not name | `ConfigProblem { rule: ConfigRule::Cf14, .. }`, text below | `n/a` |
+| A shared-stack mapping to a project not in the stack's `projects` | `ConfigProblem { rule: ConfigRule::Cf16, .. }`, text below | `n/a` |
+| A build context with a variable and no mapping | `ConfigProblem { rule: ConfigRule::Cf26, .. }`, text below | `n/a` |
 
+A problem prints as `<field>: <message> (<rule id>)`. `<stack field>` is `compose[<i>]` for a shared stack and `projects[<i>].compose` for a project's own stack ([README](./README.md#configuration-problems)).
+
+| Rule | Field | Message |
+|---|---|---|
+| CF14 | `<stack field>.services.<key>` | `no service named "<key>" in the compose files of stack "<stack>"` |
+| CF16 | `<stack field>.services.<service>.project` | `service "<service>" is mapped to project "<project>", which is not in the "projects" of stack "<stack>": add it to "projects"` |
+| CF26 (WV7) | `<stack field>.services` | `service "<service>" has the build context "<context>", which holds a variable: map it under "services"` |
+
+For example, with `acme-infra` as `compose[0]`: `compose[0].services.billing: no service named "billing" in the compose files of stack "acme-infra" (CF14)`, `compose[0].services.postgres.project: service "postgres" is mapped to project "web-app", which is not in the "projects" of stack "acme-infra": add it to "projects" (CF16)`, and for `build: ${SRC}/api` on a service `api`, `compose[0].services: service "api" has the build context "${SRC}/api", which holds a variable: map it under "services" (CF26)`.
 ## Success criteria
 
 | Test | Level | Asserts |
@@ -107,13 +117,14 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 | `rule_wv3_billing_services_run_their_binaries_from_compose` | Unit | Both are `Runs` with `Compose` |
 | `rule_wv4_ledger_services_run_their_binaries_from_their_command_lines` | Unit | `api` runs `api` with `Dockerfile`, from the `CMD` of ledger's Dockerfile, and `consumer` runs `consumer` with `Compose`, from its compose command. The configuration maps neither |
 | `rule_wv4_module_matches_a_package_main` | Unit | `python -m tool` matches an entry `src/tool/__main__.py` |
+| `rule_e10_runs_leads_to_own_project_binary` | Unit | With `billing-api` (binaries `api` and `worker`) and `ledger-api` (binaries `api` and `consumer`), `match_services` on billing's `api` service, built from `../billing-api` with target `api`, gives `Runs { project: billing-api, binary: api }`, never `ledger-api`'s `api`, although both projects have a binary named `api`. No `Runs` role names a binary that is not of its `project` |
 | `rule_wv5_no_binary_gives_built_from` | Unit | `BuiltFrom` with `Compose`; with a project-only mapping, `BuiltFrom` with `Declared` |
 | `rule_wv6_kafka_and_postgres_are_external` | Unit | `External` |
-| `rule_wv7_build_context_with_a_variable_needs_a_mapping` | Unit | One problem, `ConfigRule::Cf26`, that names the service and says to map it under `services` |
+| `rule_wv7_build_context_with_a_variable_needs_a_mapping` | Unit | One problem, `ConfigRule::Cf26`, printing exactly `compose[0].services: service "api" has the build context "${SRC}/api", which holds a variable: map it under "services" (CF26)` |
 | `rule_wv8_service_nodes` | Unit | Through `build_workspace_layer`: the six service and external service nodes with the ids and spans above |
 | `rule_wv9_runs_edges` | Unit | Through `build_workspace_layer`: four `Runs` edges, with `Compose`, `Compose`, `Dockerfile` and `Compose` for billing `api`, billing `worker`, ledger `api` and ledger `consumer`; no `BuiltFrom` |
-| `rule_cf14_unknown_service_key` | Unit | One problem, `ConfigRule::Cf14` |
-| `rule_cf16_project_not_in_the_stack` | Unit | One problem, `ConfigRule::Cf16` |
+| `rule_cf14_unknown_service_key` | Unit | One problem, `ConfigRule::Cf14`, printing exactly `compose[0].services.billing: no service named "billing" in the compose files of stack "acme-infra" (CF14)` |
+| `rule_cf16_project_not_in_the_stack` | Unit | One problem, `ConfigRule::Cf16`, printing exactly `compose[0].services.postgres.project: service "postgres" is mapped to project "web-app", which is not in the "projects" of stack "acme-infra": add it to "projects" (CF16)` |
 | `rule_cf16_checked_when_projects_given` | Unit | A mapped project missing from a given `projects` is a `ConfigProblem` `Cf16` |
 | `rule_cf16_skipped_without_projects` | Unit | A shared stack with no `projects` and a mapping gives no problem |
 
@@ -130,4 +141,3 @@ Each is parsed from its compose entry: `kafka` from `docker-compose.yml` 3:2 to 
 | A build context that is the folder of no listed project, with no mapping: an external service, or a problem? | WV2 |
 | Two binaries of one project whose entries both match the program | WV4 |
 | Does `File(p)` compare `p` with the entry as written, given that a command line's path is inside the image, under its `WORKDIR`? | WV4 |
-| The `field` and `message` of the `CF14`, `CF16` and WV7 problems | CF14, CF16, WV7 |

@@ -1,0 +1,20 @@
+[tool.poetry]
+name = "ledger-api"
+version = "0.1.0"
+description = "Records a ledger entry for each invoice"
+authors = ["Acme Test <test@acme.invalid>"]
+packages = [{ include = "ledger", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+fastapi = "*"
+httpx = "*"
+kafka-python = "*"
+shared-api = { path = "../shared-api" }
+
+[tool.poetry.scripts]
+ledger-consumer = "ledger.consumer:main"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

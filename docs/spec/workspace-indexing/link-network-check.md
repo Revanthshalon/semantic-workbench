@@ -47,12 +47,18 @@ No warning.
 
 None. A link that cannot work is the warning of WK8.
 
+| Warning | Subject | Message |
+|---|---|---|
+| `LinkWithoutSharedNetwork` (WK8) | the binary that makes the link | `binary "<binary>" of project "<project>" links to service "<service>" of stack "<stack>", but they share no network: check the networks of both` |
+
+`<service>` and `<stack>` name the service the link leads to; for a topic or queue link, the service that holds it. For example: `binary "consumer" of project "ledger-api" links to service "kafka" of stack "acme-infra", but they share no network: check the networks of both`.
+
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `acme_links_share_networks` | Unit | No warning for Acme Shop |
-| `rule_wk6_link_without_shared_network_warns` | Unit | Without ledger's network entry: one `LinkWithoutSharedNetwork` on ledger's `consumer` |
+| `rule_wk6_link_without_shared_network_warns` | Unit | Without ledger's network entry: one `LinkWithoutSharedNetwork` on ledger's `consumer`, with the message `binary "consumer" of project "ledger-api" links to service "kafka" of stack "acme-infra", but they share no network: check the networks of both` |
 | `rule_wk6_same_stack_unknown_network_is_shared` | Unit | Two services of one stack on a network with no real name pass |
 | `rule_wk7_link_from_the_host_is_not_checked` | Unit | `web-app`'s link gives no warning |
 | `rule_wk7_host_network_mode_shares_nothing` | Unit | A source service with `network_mode: host` and a database link to `postgres` gives one warning |
@@ -68,4 +74,3 @@ None.
 | Is a link from a project, with no `binary`, checked? Against which services: every service built from the project? | WK6 |
 | Is a link to a `project` target checked? | WK6 |
 | When several services run the source binary, must every one share a network with the target, or is one enough as WK6 says? | WK6 |
-| The message text of `LinkWithoutSharedNetwork` | WK8 |

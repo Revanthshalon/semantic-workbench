@@ -12,7 +12,7 @@ The graph changes only on `index` ([X1](../ground-rules/read-only-queries.md#rul
 ## Interface
 
 ```rust
-pub async fn freshness<S: GraphStore, F: Files>(
+pub fn freshness<S: GraphStore, F: Files>(
     store: &S, files: &F, roots: &ProjectRoots,
 ) -> Result<Freshness, QueryError>;
 ```
@@ -23,7 +23,7 @@ It uses `check_file` and its `FileChange` (`Unchanged`, `Touched`, `Changed`, `G
 
 | Id | Rule | Enforced |
 |---|---|---|
-| QY12 | Each recorded file is checked by `check_file` with `indexed_at` from the store; `Changed` and `Gone` count in `changed_files`, `Unchanged` and `Touched` do not | Command |
+| QY12 | Each recorded file is checked by `check_file`, which uses the record's own `indexed_at`; `Changed` and `Gone` count in `changed_files`, `Unchanged` and `Touched` do not | Command |
 | QY13 | Freshness writes nothing. A `Touched` file's record keeps its old size and mtime until the next index | Command |
 | QY55 | Each project folder is walked with `Files::walk`, with the project's `exclude` patterns and the skip rules of `index` ([X4](../ground-rules/file-selection-and-failures.md#rules)). A file found with no record counts in `new_files`. A recorded file the walk does not find is not counted here | Command |
 
@@ -33,7 +33,7 @@ It uses `check_file` and its `FileChange` (`Unchanged`, `Touched`, `Changed`, `G
 
 **Touched, not edited.** A file with a newer mtime and the same bytes is read once, its hash equals the record, and it does not count (QY12). Its record is not updated (QY13).
 
-**Racy.** A file with the same size and mtime as its record, whose recorded mtime is within 2 seconds of `indexed_at`, is hashed; new bytes count it as changed. The rule itself is [incremental-indexing](../code-indexing/incremental-indexing.md)'s.
+**Racy.** A file with the same size and mtime as its record, whose recorded mtime is within 2 seconds of the record's own `indexed_at`, is hashed; new bytes count it as changed. The rule itself is [incremental-indexing](../code-indexing/incremental-indexing.md)'s.
 
 **Edited or deleted.** An edited file counts as 1. A deleted file counts as 1 (QY12).
 
@@ -55,7 +55,7 @@ It uses `check_file` and its `FileChange` (`Unchanged`, `Touched`, `Changed`, `G
 | `nothing_changed_gives_zero` | Unit | `changed_files == 0`, `new_files == 0`, and `indexed_at` from the store (QY12, QY55) |
 | `unchanged_stat_is_not_hashed` | Unit | With every size and mtime equal, a counting `Files` sees no `read` (QY12) |
 | `touched_but_unchanged_file_is_not_counted` | Unit | A newer mtime and the same bytes: `changed_files == 0`, and the file was read once (QY12) |
-| `racy_file_is_counted` | Unit | Same size and mtime, mtime within 2 seconds of `indexed_at`, new bytes: `changed_files == 1` (QY12) |
+| `racy_file_is_counted` | Unit | Same size and mtime, mtime within 2 seconds of the record's `indexed_at`, new bytes: `changed_files == 1` (QY12) |
 | `new_file_is_counted` | Unit | A file in a project folder with no record: `new_files == 1` (QY55) |
 | `skipped_new_file_is_not_counted` | Unit | A new file under `node_modules`, and one matched by the project's `exclude`: `new_files == 0` (QY55) |
 | `edited_file_is_counted` | Unit | `changed_files == 1` (QY12) |

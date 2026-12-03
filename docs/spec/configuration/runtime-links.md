@@ -103,10 +103,18 @@ The two `postgres` links differ in `binary`, so they are not identical. The web-
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| A link with the wrong combination of fields | `ConfigProblem { rule: Cf9, field: "projects[i].links[j]...", .. }`, at the field that is wrong or missing | `1` |
-| Two identical links in one project | `ConfigProblem { rule: Cf10, field: "projects[i].links[j]", .. }`, at the second | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). `<via>` is the link's `via`.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| Both `service` and `project` | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>]`: `give "service" or "project", not both` | `1` |
+| Neither `service` nor `project` | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>]`: `give "service" or "project"` | `1` |
+| `stack` with a `project` target | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>].stack`: `"stack" needs "service"` | `1` |
+| `via: topic` or `queue` without `name` | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>].name`: `"name" is required for via "<via>"` | `1` |
+| `via: topic` or `queue` without `role` | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>].role`: `"role" is required for via "<via>"` | `1` |
+| `name` or `role` on another `via` | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>].name` or `.role`: `"<field>" is only for via "topic" or "queue"`, `<field>` being `name` or `role` | `1` |
+| `topic`, `queue` or `database` with a `project` target | `ConfigProblem { rule: Cf9, .. }` | `projects[<i>].links[<j>].project`: `via "<via>" needs "service", not "project"` | `1` |
+| Two identical links in one project | `ConfigProblem { rule: Cf10, .. }`, at the second | `projects[<i>].links[<j>]`: `same link as links[<k>]`, `<k>` being the first | `1` |
 
 ## Success criteria
 
@@ -123,6 +131,8 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_cf10_identical_links_are_a_problem` | Unit | Two `{service: postgres, via: database, binary: api}` in one project give exactly one problem, `Cf10` at `projects[0].links[1]` |
 | `acme_has_five_links` | Unit | The Acme configuration gives the five links of the table above, with their targets, kinds and binaries |
 | `topic_link_holds_its_name_and_role` | Unit | Billing's kafka link is `Via::Topic { name: "invoice.created", role: Role::Publish }` |
+| `rule_cf9_message_text` | Unit | Each broken link of Broken links prints its line: `projects[0].links[0]: give "service" or "project", not both (CF9)`; `projects[0].links[0]: give "service" or "project" (CF9)`; `projects[0].links[0].stack: "stack" needs "service" (CF9)`; `projects[0].links[0].name: "name" is required for via "topic" (CF9)`; `projects[0].links[0].role: "role" is only for via "topic" or "queue" (CF9)`; `projects[0].links[0].project: via "database" needs "service", not "project" (CF9)` |
+| `rule_cf10_message_text` | Unit | Two `{service: postgres, via: database, binary: api}` print `projects[0].links[1]: same link as links[0] (CF10)` |
 
 ## Out of scope (deferred)
 

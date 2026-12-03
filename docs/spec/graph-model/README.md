@@ -24,7 +24,7 @@ When this module is done, every Build rule refuses a broken value when it is bui
 | [content-hash](./content-hash.md) | `ContentHash` | none | errors-and-rule-ids |
 | [node-kinds](./node-kinds.md) | `NodeKind`, `NodeKindName`, the 33 frozen storage names, the code and workspace split | N8 | node-data |
 | [scope-and-origin](./scope-and-origin.md) | `Scope`, `Origin`, `ParsedFrom`, the scope table | N3, N4 | names-and-paths, positions-and-templates, shared-enums, node-kinds |
-| [node-data](./node-data.md) | The data each node kind holds, frameworks and roles, the language and role tables, qualified names | N9, N10, N11 | names-and-paths, positions-and-templates, shared-enums |
+| [node-data](./node-data.md) | The data each node kind holds, frameworks and roles, the language and role tables, qualified names | N9, N10, N11, N12 | names-and-paths, positions-and-templates, shared-enums |
 | [building-nodes](./building-nodes.md) | `Node`, its input structs, `Node::parsed`, `declared`, `binary`, `workspace` and the getters | none | node-identity, node-kinds, scope-and-origin, node-data |
 | [edge-kinds](./edge-kinds.md) | `EdgeKind`, `EdgeKindName`, edge data, `DependencyScope`, `Protocol`, the workspace and framework edge tables | E1, E2, E11 | errors-and-rule-ids, positions-and-templates, shared-enums, node-kinds |
 | [provenance-and-resolution](./provenance-and-resolution.md) | `Provenance`, `Resolution`, the provenance table, storage names | E3, E4, E13 | errors-and-rule-ids, edge-kinds |
@@ -34,7 +34,7 @@ When this module is done, every Build rule refuses a broken value when it is bui
 | [flow-records](./flow-records.md) | `CallSite`, `Argument`, `Slot`, `Shape`, `Accessor`, `CollectionKind`, `LiteralKind`, `Binding`, `Return` | C1, C2, C3, L1, L2, L3, B1, B2 | errors-and-rule-ids, names-and-paths, positions-and-templates, node-identity |
 | [analysis-records](./analysis-records.md) | `InferredType`, `Root`, `Reach`, `RoutePath`, `Candidates`, `UnmatchedHttpCall`, `UnmatchedMessage`, `MessageDirection`, `MessagePayload` | Y1 to Y4, H1 to H3, U1 to U5, M1 to M3, G1 to G3, D1 to D3 | errors-and-rule-ids, node-identity, positions-and-templates, shared-enums |
 | [warnings-and-checkouts](./warnings-and-checkouts.md) | `Warning`, `WarningCode`, `ProjectCheckout`, `Head` | A1, A2, A3, P1, P2, P3, P4 | errors-and-rule-ids, names-and-paths, node-identity |
-| [graph-validation](./graph-validation.md) | `Graph`, `RuleViolation`, `validate`, the containment tree, the Acme Shop reference graph and its checks | N6, N7, E5 to E10, E12, T1 to T5 | errors-and-rule-ids, node-identity, node-kinds, scope-and-origin, node-data, building-nodes, edge-kinds, provenance-and-resolution, building-edges, unresolved-references, file-records, flow-records, analysis-records, warnings-and-checkouts |
+| [graph-validation](./graph-validation.md) | `Graph`, `RuleViolation`, `validate`, the containment tree, the Acme Shop reference graph and its checks | N6, N7, E5 to E9, E12, T1 to T5 | errors-and-rule-ids, node-identity, node-kinds, scope-and-origin, node-data, building-nodes, edge-kinds, provenance-and-resolution, building-edges, unresolved-references, file-records, flow-records, analysis-records, warnings-and-checkouts |
 
 ## Shared decisions
 
@@ -46,7 +46,7 @@ Everything here is public from `crate::domain`, unless it is marked `pub(crate)`
 
 ### The shape: one tree, many cross-links
 
-The graph has one root, the workspace node. Everything else hangs below it through `Contains` edges, so every node can be reached from the root and every node has exactly one parent.
+The graph has one containment root, the `Workspace` node. Everything else hangs below it through `Contains` edges, so every node can be reached from the containment root and every node has exactly one parent.
 
 ```
 Workspace
@@ -76,7 +76,8 @@ Newtypes. Every value with a rule of its own is a newtype: a struct with one pri
 - **The narrowest inner type.** `NodeId` and `ReferenceId` hold `[u8; 8]`, and `ContentHash` holds `[u8; 32]`. The hex text exists only in `Display` and `parse`. `Line` and `evidence` hold a `NonZeroU32`, so 0 cannot be held.
 - **Read access, not conversion.** A text newtype offers `as_str(&self) -> &str` and `Display`. It does not implement `Deref<Target = str>`, because that would let every `&str` method treat a `RelPath` as plain text.
 - **Derives.** Every newtype derives `Debug`, `Clone`, `PartialEq`, `Eq` and `Hash`. A newtype with a fixed-size inner value also derives `Copy`: `NodeId`, `ReferenceId`, `ContentHash`, `Line`, `Column`, `Span`. `PartialOrd` and `Ord` are derived only where the order means something: `Line`, `Column`, `Span`, `RelPath`.
-- **Serde through the rule.** A newtype that is read with serde uses `#[serde(try_from = "String", into = "String")]`, so reading one runs `parse`.
+- **Serde through the rule.** A text newtype that is read with serde uses `#[serde(try_from = "String", into = "String")]`, so reading one runs `parse`.
+- **Serialize for results.** Every type that a query result or `--json` output holds derives `serde::Serialize`: `NodeId`, `ReferenceId`, `ContentHash`, `ProjectId`, `ComposeName`, `Name`, `QualifiedName`, `CommitId`, `RelPath`, `Line`, `Column`, `Span`, `Site`, `Template`, `Scope`, `Origin`, `Node`, `NodeKindName`, `Edge`, `EdgeKindName`, `Provenance`, `Resolution`, the data types of [node-data](./node-data.md), the shared enums, `FileRecord`, `ParseStatus`, `Root`, `RoutePath`, `InferredType`, `UnmatchedHttpCall`, `UnmatchedMessage`, `MessagePayload`, `Warning`, `WarningCode` and `ProjectCheckout`. The encoding is the one table in [json-output](../command-line/json-output.md#how-each-type-is-written), which follows `examples/acme-shop/SCHEMA.md`. A fieldless enum derives it with `#[serde(rename_all = "snake_case")]`, so a value is written as its `as_str`; `HttpMethod::WebSocket` is renamed `websocket`. A type whose JSON shape is not what the derive gives (`Scope`, `Origin`, `Span`, `Template`, `Root`, `Provenance`, `Node`, `Edge`) has a hand-written `Serialize` that writes that shape. Only `Serialize` is derived for these, except where the line above reads them. The test is `json_encoding_matches_reference_schema` in [graph-validation](./graph-validation.md#success-criteria).
 - **No rule, no newtype.** A doc string, a signature, a decorator, a branch name or a note is a plain `String`.
 
 Other types:
@@ -144,7 +145,7 @@ Each query works only if the model keeps certain rules.
 | One graph for the whole workspace | Why: A link between two projects is an ordinary edge, and one walk can cross projects |
 | Project, binary and service are three kinds | Why: Billing's `api` service listens for HTTP and `worker` does not, although both are built from one project and one Dockerfile |
 | A node is parsed or declared | Why: A service, a network or a topic has no file |
-| Data is part of the kind, for nodes and edges | Why: A flat set of optional fields allowed an async service and a protected Python method. One data type per kind and language multiplies with each language |
+| Data is part of the kind, for nodes and edges | Why: A flat set of optional fields allowed a service with `is_async` and a protected Python method. One data type per kind and language multiplies with each language |
 | Language on the `Project` node and the file record, not on code nodes | Why: A code node's language is always its file's. A copy could only disagree |
 | Framework relationships are three edge kinds of their own | Why: Each question about a route is one edge kind. `References` with a role could not link a route to its app |
 | A route's full path is a record, computed in stage 2 | Why: The prefixes sit in other files, so a change to one would rewrite route nodes elsewhere. Computing it at query time would stop `search` finding it |
@@ -152,7 +153,7 @@ Each query works only if the model keeps certain rules.
 | Workspace edges have rules about what they connect | Why: A `Joins` edge from a function to a network is a bug |
 | Topics, queues and links are never created from code | Why: A name in code can be a typo or another environment's topic. What the code shows is matched against what the configuration declares |
 | Source code | The graph stores where a node is, not its source. A query reads the source from the file through the node's span, and marks a file that has changed since the last index |
-| The root node's name | The qualified name is always `workspace`, so the id is the same on every machine. The folder name is only the display name |
+| The containment root's name | The qualified name is always `workspace`, so the id is the same on every machine. The folder name is only the display name |
 | A network whose real name is unknown | It has a `Stack` scope and sits below its stack, since the configuration treats it as private to the stack |
 | `Uses` for a project's own stack | A project gets a `Uses` edge to its own stack as well as to each shared stack that lists it |
 | A binary's entry file in a language that is not parsed yet | The file still gets a `File` node and a record with `GrammarUnavailable`, so `EntryPoint` has a target. `web-app` needs this in Release 1 |
@@ -192,7 +193,7 @@ Each query works only if the model keeps certain rules.
 |---|---|
 | `thiserror` | Derives `Display` and `Error` for `DomainError`. Already in `Cargo.toml` (`2.0.21`) |
 | `blake3` | Node ids, reference ids and content hashes. Already in `Cargo.toml` (`1.8.8`) |
-| `serde` with `derive` | Reads newtypes through their `parse`, with `#[serde(try_from = "String", into = "String")]`. Not yet in `Cargo.toml`; added when first needed ([GR20](../ground-rules/README.md#shared-decisions)) |
+| `serde` with `derive` | Reads newtypes through their `parse`, with `#[serde(try_from = "String", into = "String")]`, and serialises every type a query result holds. Not yet in `Cargo.toml`; added when first needed ([GR20](../ground-rules/README.md#shared-decisions)) |
 
 No other crate is used in `src/domain`.
 
@@ -264,7 +265,7 @@ There are three levels:
 
 1. **Each type on its own.** For every rule marked Build: one test that a valid value is accepted, and one that a broken value is refused with an error that names the rule. A rule marked Type has no test, since the broken value cannot be written.
 2. **The whole graph.** For every rule marked Graph: one small graph that breaks only that rule, and a check that `validate` reports exactly it.
-3. **Acme Shop.** `fixtures::acme_workspace_layer()` and `fixtures::acme()` build the Acme Shop graph through the constructors, never by filling in structs. Their expected ids come from `examples/acme-shop/site/graph.json`. `acme_workspace_layer()` gives exactly its 27 workspace nodes and 54 workspace edges, with the same ids. `acme()` holds the subset of its code layer the checks need, and every node it holds has the id that file gives it. That subset must at least support: the six steps of the walk (Class `Invoice`, its file and the `Imports` edges that reach it), billing's FastAPI `app` and its two `Mounts` to `GET /{invoice_id}` with that route's route path, `process` with `r`, its two call sites, its inferred type and the `Flow` edge to `InvoiceRepo.save`, the reach records listed under [The Acme Shop graph](./graph-validation.md#the-acme-shop-graph), the fixture `repo` and its return, `fetch_invoice` and `test_get_invoice` with their `Requests` and `Injects` edges and the `HttpCallWithoutLink` warning, `send_invoice` and `run_consume` with their payloads, and ledger's three commands with the `Invokes` edge.
+3. **Acme Shop.** `fixtures::acme_workspace_layer()` and `fixtures::acme()` build the Acme Shop graph through the constructors, never by filling in structs. Their expected ids come from `examples/acme-shop/site/graph.json`. `acme_workspace_layer()` gives exactly its 27 nodes (the 22 nodes `graph.json` tags `layer: workspace` and the entry `File` of each binary) and 54 edges, with the same ids. `acme()` holds the whole of `graph.json`, built the same way: 178 nodes, 287 edges, 112 unresolved references and every record, and every node and reference id equals the one that file gives it. See [The Acme Shop graph](./graph-validation.md#the-acme-shop-graph).
 
 An Indexer rule has no test here. The module whose indexer keeps it tests it.
 

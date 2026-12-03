@@ -28,7 +28,7 @@ An edge's identity is its source, target, kind and site. The data of a kind is n
 
 ```rust
 // edge/mod.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // `serde::Serialize` by hand: {"source", "target", "kind", "data", "site", "provenance", "note", "resolved_by"}, `kind` the `EdgeKindName` and `data` the kind's data, `null` for a kind with none
 pub struct Edge {
     source: NodeId, target: NodeId, kind: EdgeKind,
     site: Option<Site>, provenance: Provenance, resolved_by: Option<Resolution>,

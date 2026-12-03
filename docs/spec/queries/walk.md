@@ -21,7 +21,7 @@ pub struct Reached { pub node: NodeId, pub depth: u32, pub via: Edge }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkResult { pub reached: Vec<Reached>, pub truncated: bool }
 
-pub async fn walk<S: GraphStore>(
+pub fn walk<S: GraphStore>(
     store: &S, start: &[NodeId], step: &Step, max_depth: u32, max_nodes: u32,
 ) -> Result<WalkResult, QueryError>;
 ```
@@ -32,9 +32,9 @@ pub async fn walk<S: GraphStore>(
 
 | Id | Rule | Enforced |
 |---|---|---|
-| QY18 | The walk is breadth first. It calls `store.edges` once for each depth, with every node first reached at the depth before | Command |
+| QY18 | The walk is breadth first. It calls `store.edges` once for each depth, with every node first reached at the depth before. It reads each node it reaches with `store.node`, to order it | Command |
 | QY19 | A node is reached once, at its smallest depth, with `via` the edge that reached it. The start nodes are never in `reached`, so recursion and mutual recursion end | Command |
-| QY20 | The walk stops when `max_nodes` nodes are reached, and returns `truncated == true`. The callers pass the walk's node budget of 2,000 ([QY11](./budgets.md#rules)) unless they say otherwise | Command |
+| QY20 | `reached` is ordered by depth, then by the location order of the node ([QY3](./query-results.md#rules)). The walk stops when `max_nodes` nodes are reached, and returns `truncated == true`; the nodes it keeps are the first in that order, so a depth that would pass the budget is sorted before it is cut. The callers pass the walk's node budget of 2,000 ([QY11](./budgets.md#rules)) unless they say otherwise | Command |
 
 ## Behaviour
 
@@ -47,6 +47,8 @@ pub async fn walk<S: GraphStore>(
 **Recursion.** A function that calls itself is not in its own `reached`. Two functions that call each other: the walk returns (QY19).
 
 **Budget.** With `max_nodes = 1`, one node is reached and `truncated == true` (QY20).
+
+**Order.** From Class `Invoice`, inwards over `Imports`, `TypeOf` and `Returns`, one step: 13 nodes at depth 1, billing-api's nine first, in the order of their files and lines, then ledger-api's four (QY20).
 
 ## Errors
 
@@ -64,6 +66,8 @@ pub async fn walk<S: GraphStore>(
 | `recursion_does_not_loop` | Unit | A function that calls itself is not in its own `reached` (QY19) |
 | `mutual_recursion_ends` | Unit | Two functions that call each other: the walk returns (QY19) |
 | `budget_cuts_the_walk_short` | Unit | With `max_nodes = 1`: one node and `truncated == true` (QY20) |
+| `reached_are_ordered_by_depth_then_location` | Unit | From `shared_api.models.Invoice`, `In` over `Imports`, `TypeOf` and `Returns`, `max_depth = 1`: `reached` is, in this order, File `src/billing/outbox.py`, Parameter `billing.outbox.record.invoice`, File `src/billing/routes/invoices.py`, Route `billing.routes.invoices.get_invoice@GET /{invoice_id}` (line 13), Function `billing.routes.invoices.get_invoice` (line 14), Route `billing.routes.invoices.create_invoice@POST /` (line 18), Function `billing.routes.invoices.create_invoice` (line 19), File `src/billing/worker.py`, Parameter `billing.worker.send_invoice.invoice`, File `src/ledger/clients.py`, Function `ledger.clients.fetch_invoice`, File `src/ledger/consumer.py`, Parameter `ledger.consumer.record_entry.invoice`, all at depth 1 (QY20) |
+| `budget_keeps_the_first_nodes_in_location_order` | Unit | The same walk with `max_nodes = 3`: `reached` is File `src/billing/outbox.py`, Parameter `billing.outbox.record.invoice` and File `src/billing/routes/invoices.py`, and `truncated == true` (QY20) |
 | `store_is_asked_once_per_depth` | Unit | A counting store sees two `edges` calls for `max_depth = 2` (QY18) |
 
 ## Out of scope (deferred)
@@ -76,7 +80,6 @@ pub async fn walk<S: GraphStore>(
 
 | Question | Blocks |
 |---|---|
-| The order of `reached` within one depth, and so which nodes the budget keeps when it cuts a depth short | [QY3](./query-results.md#rules) for every walking query |
 | Which edge is `via` when two edges reach a node at the same depth | QY3 for `via` |
 | Capability Q3 asks for "a node and edge budget"; only the node budget is specified. Is there an edge budget, and what is it? | Q3's edge budget |
 | Whether the walk stops at `max_depth` when the edges of the last depth would reach nothing new (one call fewer) | The exact count in `store_is_asked_once_per_depth` |

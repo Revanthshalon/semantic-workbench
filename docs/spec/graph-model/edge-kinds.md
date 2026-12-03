@@ -63,7 +63,7 @@ Storage names, in variant order:
 
 ```rust
 // edge/kind.rs
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]   // not serialised itself: `Edge` writes `kind` (the `EdgeKindName`) and `data` (the fields below, as JSON-encoding gives them)
 pub enum EdgeKind {
     // code
     Contains, Calls, Exports, Extends, Implements, References, TypeOf, Returns,
@@ -80,7 +80,8 @@ pub enum EdgeKind {
 }
 impl EdgeKind { pub fn name(&self) -> EdgeKindName; }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EdgeKindName { Contains, Calls, /* ... 29 ... */ Invokes }
 impl EdgeKindName {
     pub const ALL: [EdgeKindName; 29];
@@ -89,8 +90,8 @@ impl EdgeKindName {
     pub fn is_workspace(self) -> bool;     // 10
     pub fn is_framework(self) -> bool;     // Mounts, Handles, Injects, Requests, Sends, Receives
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum DependencyScope { Build, Dev }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum Protocol { Http, Grpc, Database }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)] #[serde(rename_all = "snake_case")] pub enum DependencyScope { Build, Dev }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)] #[serde(rename_all = "snake_case")] pub enum Protocol { Http, Grpc, Database }
 ```
 
 ### The workspace edge table
@@ -131,7 +132,7 @@ The `resolved_by` values these kinds must carry are rule [E13](./provenance-and-
 |---|---|---|
 | E1 | A workspace edge connects only the node kinds its row allows in the workspace edge table. `Edge::new` takes the two end nodes, not their ids, so that it can check this | Build |
 | E2 | A workspace edge never starts and ends at the same node | Build |
-| E11 | A framework edge joins only these: `Mounts` from a `Variable` with role `App` or `Router` to such a `Variable` or to a `Route`. `Handles` from a `Route` to a `Function` or `Method`. `Injects` from a `Function`, `Method`, `Route` or `Variable` with role `App` or `Router` to a `Function`, `Method` or `Class`. `Requests` from a `Function`, `Method` or `File` to a `Route`. `Handles` may also start at a `Command`. `Sends` from a `Function`, `Method` or `File`, and `Receives` from a `Function` or `Method`, to a `Topic` or `Queue` | Graph |
+| E11 | A framework edge joins only these: `Mounts` from a `Variable` with role `App` or `Router` to such a `Variable` or to a `Route`: an `App` or `Router` mounts a `Router` or a `Route`, and a `Router` mounts another `Router`. `Handles` from a `Route` to a `Function` or `Method`. `Injects` from a `Function`, `Method`, `Route` or `Variable` with role `App` or `Router` to a `Function`, `Method` or `Class`. `Requests` from a `Function`, `Method` or `File` to a `Route`. `Handles` may also start at a `Command`. `Sends` from a `Function`, `Method` or `File`, and `Receives` from a `Function` or `Method`, to a `Topic` or `Queue` | Graph |
 
 ## Behaviour
 

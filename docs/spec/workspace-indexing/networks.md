@@ -7,7 +7,7 @@ Depends on: [stacks](./stacks.md)
 
 ## Objective
 
-Services on the same network can reach each other. A network is only a name, and two stacks share a network when their files give it the same real name. This feature works out each network's real name, makes one node per real name, and records which services join it. A name built from a variable cannot be read; without a configuration entry it is treated as private to its stack, with a warning. [link-network-check](./link-network-check.md) uses the result to check links. When it is done, Acme Shop has the networks `acme-backbone`, joined by six services across three stacks, and `billing-api_default`, joined by two, with eight `Joins` edges and no warning. It also answers which services a host name in code can mean, for a caller on the same networks: `HostIndex::resolve` ([Host names](#host-names)). That answer narrows a match and never makes a link.
+Services on the same network can reach each other. A network is only a name, and two stacks share a network when their files give it the same real name. This feature works out each network's real name, makes one node per real name, and records which services join it. A name built from a variable cannot be read; without a configuration entry it is treated as private to its stack, with a warning. An external network with no name has the name of its key, as Docker gives it. [link-network-check](./link-network-check.md) uses the result to check links. When it is done, Acme Shop has the networks `acme-backbone`, joined by six services across three stacks, and `billing-api_default`, joined by two, with eight `Joins` edges and no warning. It also answers which services a host name in code can mean, for a caller on the same networks: `HostIndex::resolve` ([Host names](#host-names)). That answer narrows a match and never makes a link.
 
 ## Interface
 
@@ -55,9 +55,9 @@ impl HostIndex {
 
 | Id | Rule | Enforced |
 |---|---|---|
-| WN1 | A network's real name is its stack's configuration entry under `networks`, used exactly as written, else the name its files state, else the key as written when the network is external, else `<Compose name>_<key>`. The `<Compose name>_<key>` form applies only to a network the stack creates | Indexer |
+| WN1 | A network's real name is the first of these that applies: (1) its stack's configuration entry under `networks`, used exactly as written; (2) the name its files state (`Stated`); (3) none, when its `name` is `Unreadable` ([WN3](#rules)); (4) its key as written, with no project prefix, when it is `external` and its files give no `name` (`Unstated`), as Docker does; (5) `<Compose name>_<key>`. The form of (5) applies only to a network the stack creates | Indexer |
 | WN2 | A configuration entry wins over a name the files state. Using it gives a log line, not a warning | Indexer |
-| WN3 | A network whose name is `Unreadable` and that has no configuration entry has no real name, and gives one `NetworkNameUnknown` warning whose subject is that network | Indexer |
+| WN3 | A network whose name is `Unreadable`, external or not, and that has no configuration entry has no real name (WN1 step 3), and gives one `NetworkNameUnknown` warning whose subject is that network. An `external` network whose files give no `name` is not in this case: it has the real name of its key (WN1 step 4), and no warning | Indexer |
 | WN4 | Each distinct known real name gives one `Network` node, with the `Workspace` scope and the real name as its name and qualified name, however many stacks use it. The implicit `default` network of a stack gets a node only when a service of that stack joins it | Indexer |
 | WN5 | A `Network` node with a known real name is `Parsed`, with `ParsedFrom::Compose`, from the location of the first network entry, in stack order, whose file states that name. When no file entry states it, it is `Declared` | Indexer |
 | WN6 | A network with no real name gives a `Network` node of its own, with its stack's `Stack` scope and its key as its name and qualified name. It is shared with no other stack | Indexer |
@@ -117,21 +117,39 @@ Without ledger's network entry, ledger's `backbone` has no real name, so `ledger
 
 | Condition | Error or code | Exit code |
 |---|---|---|
-| A configuration `networks` key that the stack's files do not name | `ConfigProblem { rule: ConfigRule::Cf15, .. }` | `n/a` |
+| A configuration `networks` key that the stack's files do not name | `ConfigProblem { rule: ConfigRule::Cf15, .. }`, text below | `n/a` |
 
+A problem prints as `<field>: <message> (CF15)`. The field is `<stack field>.networks.<key>`, where `<stack field>` is `compose[<i>]` for a shared stack and `projects[<i>].compose` for a project's own stack ([README](./README.md#configuration-problems)).
+
+| Problem | Message |
+|---|---|
+| CF15 | `no network named "<key>" in the compose files of stack "<stack>"` |
+
+For example, `networks: {backend: acme-backbone}` on ledger prints `projects[2].compose.networks.backend: no network named "backend" in the compose files of stack "ledger" (CF15)`.
+
+| Warning | Subject | Message |
+|---|---|---|
+| `NetworkNameUnknown` (WN3) | the network | `network "<key>" of stack "<stack>" has a name that cannot be read, "<name>": give its real name under "networks" in the configuration` |
+
+`<name>` is the text as written. For example: `network "backbone" of stack "ledger" has a name that cannot be read, "${BACKBONE_NET}": give its real name under "networks" in the configuration`.
+
+The log line of WN2 is `network "<key>" of stack "<stack>" takes the name "<name>" from the configuration`, such as `network "backbone" of stack "ledger" takes the name "acme-backbone" from the configuration`.
 ## Success criteria
 
 | Test | Level | Asserts |
 |---|---|---|
 | `rule_wn1_unstated_network_gets_the_compose_name_in_front` | Unit | Billing's `default` has the real name `billing-api_default` |
-| `rule_wn1_external_network_without_a_name_uses_its_key` | Unit | An external network `shared` with no `name` has the real name `shared`, not `<Compose name>_shared`; a network the stack creates keeps `<Compose name>_<key>` |
-| `rule_wn2_configuration_network_name_wins` | Unit | Ledger's `backbone` is `acme-backbone`, with `from_configuration`, and no warning |
-| `rule_wn3_unreadable_network_without_an_entry_warns` | Unit | One `NetworkNameUnknown` about `Subject::Network { stack: ledger, key: backbone }`, and `real_name == None` |
+| `rule_wn1_external_network_without_a_name_uses_its_key` | Unit | In stack `billing-api`, an external network `shared` with no `name` and no configuration entry has the real name `shared`, not `billing-api_shared`, `external == true`, no warning; a network the stack creates, `own`, keeps `billing-api_own` |
+| `rule_wn1_configuration_entry_beats_the_key_of_an_external_network` | Unit | The same `shared`, with the configuration entry `shared: acme-shared`, has the real name `acme-shared` and `from_configuration` |
+| `rule_wn1_unreadable_external_network_does_not_fall_back_to_its_key` | Unit | An external network `backbone` with `name: "${BACKBONE_NET}"` and no configuration entry has `real_name == None`, not `backbone`; WN3 gives its warning |
+| `rule_wn2_configuration_network_name_wins` | Unit | Ledger's `backbone` is `acme-backbone`, with `from_configuration`, and no warning; one log line, exactly `network "backbone" of stack "ledger" takes the name "acme-backbone" from the configuration` |
+| `rule_wn3_unreadable_network_without_an_entry_warns` | Unit | One `NetworkNameUnknown` about `Subject::Network { stack: ledger, key: backbone }`, with the message `network "backbone" of stack "ledger" has a name that cannot be read, "${BACKBONE_NET}": give its real name under "networks" in the configuration`, and `real_name == None` |
+| `rule_wn3_external_network_without_a_name_does_not_warn` | Unit | An external network with no `name` and no entry gives no `NetworkNameUnknown` |
 | `rule_wn4_one_node_per_real_name` | Unit | Through `build_workspace_layer`: two `Network` nodes for Acme, `acme-backbone` and `billing-api_default`; no `acme-infra_default` |
 | `rule_wn5_shared_network_is_parsed_from_the_first_stack` | Unit | Through `build_workspace_layer`: `acme-backbone` is parsed from `docker-compose.yml`, 6:2 to 6:33, id `e9d2fdd538d33b2b`; `billing-api_default` is declared, id `40e474e3b1528d5f` |
 | `rule_wn6_unknown_network_sits_below_its_stack` | Unit | Through `build_workspace_layer`, without ledger's entry: a `Network` `backbone` in scope `Stack(ledger)` |
 | `rule_wn7_acme_joins_edges` | Unit | Through `build_workspace_layer`: the eight `Joins` edges listed above, all `Compose` |
-| `rule_cf15_unknown_network_key` | Unit | One problem, `ConfigRule::Cf15` |
+| `rule_cf15_unknown_network_key` | Unit | One problem, `ConfigRule::Cf15`, printing exactly `projects[2].compose.networks.backend: no network named "backend" in the compose files of stack "ledger" (CF15)` |
 | `rule_wn8_host_names_are_key_container_name_and_aliases` | Unit | A service `api` with `container_name: billing_api` and alias `billing` on `backbone` has `hosts == ["billing_api"]` and `aliases == {"acme-backbone": ["billing"]}`; the node id does not change with either |
 | `rule_wn9_acme_worker_resolves_kafka` | Unit | `resolve(billing-api, "kafka")` is `Services([kafka])` |
 | `rule_wn9_same_name_on_a_shared_network_is_ambiguous` | Unit | `resolve(ledger-api, "api")` is `Services` of billing's `api` and ledger's `api` |
@@ -155,5 +173,4 @@ None.
 | Does a network that a file declares and no service joins get a node? | WN4 |
 | Is a network with no real name `Parsed` from its file entry, or `Declared`? Its id depends on it | WN6 |
 | Should an external declaration be passed over when choosing which entry a shared network is parsed from? In Acme it makes no difference | WN5 |
-| The text of the log line of WN2, and the message of `NetworkNameUnknown` | WN2, WN3 |
-| The `field` and `message` of the `CF15` problem | CF15 |
+

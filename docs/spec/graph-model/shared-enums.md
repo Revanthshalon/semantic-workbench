@@ -13,8 +13,11 @@ This feature defines the small fieldless enums that several node kinds, edge kin
 
 ```rust
 // common.rs, all fieldless and Copy
-pub enum HttpMethod { Get, Post, Put, Patch, Delete, Head, Options, Trace, WebSocket }
+#[derive(serde::Serialize)] #[serde(rename_all = "snake_case")]
+pub enum HttpMethod { Get, Post, Put, Patch, Delete, Head, Options, Trace, #[serde(rename = "websocket")] WebSocket }
+#[derive(serde::Serialize)] #[serde(rename_all = "snake_case")]
 pub enum Language { Python, TypeScript }
+#[derive(serde::Serialize)] #[serde(rename_all = "snake_case")]
 pub enum DependencyManager { Uv, Poetry, Npm, Pnpm, Yarn, Bun }
 ```
 
@@ -44,6 +47,7 @@ None.
 | Test | Level | Asserts |
 |---|---|---|
 | `enum_names_round_trip` | Unit | Every `HttpMethod`, `Language` and `DependencyManager` value parses back from `as_str` |
+| `enum_serialises_as_its_storage_name` | Unit | `serde_json::to_string` of every `HttpMethod`, `Language` and `DependencyManager` value is its `as_str` in quotes, so `HttpMethod::WebSocket` is `"websocket"`, not `"web_socket"` |
 
 ## Out of scope (deferred)
 

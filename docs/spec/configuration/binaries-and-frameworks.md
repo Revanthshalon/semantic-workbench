@@ -78,11 +78,14 @@ impl fmt::Display for AppRef { /* module:attribute */ }
 
 ## Errors
 
-| Condition | Error or code | Exit code |
-|---|---|---|
-| A dependency manager that does not suit the language | `ConfigProblem { rule: Cf5, field: "projects[i].dependency_manager", .. }` | `1` |
-| A framework that does not suit the project's language | `ConfigProblem { rule: Cf5, field: "projects[i].binaries[j].framework", .. }` | `1` |
-| `app` without `framework: fastapi`, or not of the form `module:attribute` | `ConfigProblem { rule: Cf5, field: "projects[i].binaries[j].app", .. }` | `1` |
+Messages are exact templates ([config-errors](./config-errors.md#messages)). `<language>` is `python` or `typescript`, and `<managers>` is `"poetry" or "uv"` for `python`, and `"npm", "pnpm", "yarn" or "bun"` for `typescript`.
+
+| Condition | Error or code | Field and message | Exit code |
+|---|---|---|---|
+| A dependency manager that does not suit the language | `ConfigProblem { rule: Cf5, .. }` | `projects[<i>].dependency_manager`: `"<manager>" does not suit language "<language>": use <managers>` | `1` |
+| A framework that does not suit the project's language | `ConfigProblem { rule: Cf5, .. }` | `projects[<i>].binaries[<j>].framework`: `framework "<framework>" does not suit language "<language>"` | `1` |
+| `app` without `framework: fastapi` | `ConfigProblem { rule: Cf5, .. }` | `projects[<i>].binaries[<j>].app`: `"app" needs framework "fastapi"` | `1` |
+| `app` not of the form `module:attribute` | `ConfigProblem { rule: Cf5, .. }` | `projects[<i>].binaries[<j>].app`: `"<app>" is not of the form "module:attribute"` | `1` |
 
 ## Success criteria
 
@@ -98,6 +101,7 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `absent_framework_is_none` | Unit | Billing's `worker` in the Acme configuration has `framework: None` |
 | `app_keeps_module_and_attribute` | Unit | `billing.app:create_app` gives module `billing.app` and attribute `create_app`, and prints back as written |
 | `acme_has_five_binaries` | Unit | The Acme configuration gives binaries `api`, `worker`, `api`, `consumer`, `admin`, and `admin` has `Some(Angular)` |
+| `rule_cf5_message_text` | Unit | `python` with `pnpm` prints `projects[0].dependency_manager: "pnpm" does not suit language "python": use "poetry" or "uv" (CF5)`; `framework: angular` on a python binary prints `projects[0].binaries[0].framework: framework "angular" does not suit language "python" (CF5)`; `app` with no framework prints `projects[0].binaries[0].app: "app" needs framework "fastapi" (CF5)`; `app: billing.app.create_app` prints `projects[0].binaries[0].app: "billing.app.create_app" is not of the form "module:attribute" (CF5)` |
 
 ## Out of scope (deferred)
 

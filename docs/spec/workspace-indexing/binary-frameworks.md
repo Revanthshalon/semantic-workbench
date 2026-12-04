@@ -7,7 +7,7 @@ Depends on: [service-matching](./service-matching.md)
 
 ## Objective
 
-A binary's framework decides how its code is read: a FastAPI binary has an app, and every route is reached through that app's mounts. The app must therefore be known before any code is parsed, so this feature decides each binary's framework and app first. It takes the first source that gives an answer: the configuration, then the command line of a service that runs the binary, then a probe of the entry file, then none. It also defines the port through which the entry file is probed, and warns when the sources disagree. When it is done, Acme's billing and ledger `api` binaries are FastAPI from their Dockerfiles, `worker` and `consumer` are plain, and `admin` is Angular as declared, with no warning.
+A binary's framework decides how its code is read: a FastAPI binary has an app, and every route is reached through that app's mounts. The app must therefore be known before any code is parsed, so this feature decides each binary's framework and app first. It takes the first source that gives an answer: the configuration, then the command line of a service that runs the binary, then a probe of the entry file, then Vanilla. It also defines the port through which the entry file is probed, and warns when the sources disagree. When it is done, Acme's billing and ledger `api` binaries are FastAPI from their Dockerfiles, `worker` and `consumer` are plain, and `admin` is Angular as declared, with no warning.
 
 ## Interface
 
@@ -51,11 +51,11 @@ pub fn decide_frameworks(input: FrameworkInput<'_>)
 
 | Id | Rule | Enforced |
 |---|---|---|
-| WB1 | A binary's framework comes from the first of these that gives an answer: its `framework` in the configuration, with source `Declared`; the command line of a service that runs it, with source `Compose` or `Dockerfile` as the command line's `source` says; the probe of its entry file, with source `Entry`; otherwise `NoFramework` with source `Entry`. `framework: none` in the configuration gives `NoFramework` with `Declared` | Indexer |
+| WB1 | A binary's framework comes from the first of these that gives an answer: its `framework` in the configuration, with source `Declared`; the command line of a service that runs it, with source `Compose` or `Dockerfile` as the command line's `source` says; the probe of its entry file, with source `Entry`; otherwise `Vanilla` with source `Entry`. `framework: vanilla` in the configuration gives `Vanilla` with `Declared` | Indexer |
 | WB2 | A command line gives an answer only when its program is `App { module, attr }`, with `factory` either way, which gives `Fastapi` with the app `module.attr`, or `AppFile`, which gives `Fastapi` ([WE9](./service-command-line.md#rules)) | Indexer |
 | WB3 | An app written `module:attr`, in the configuration or a command line, is held as the qualified name `module.attr`: `billing.app:create_app` gives `billing.app.create_app` | Indexer |
 | WB4 | When the winning source gives `Fastapi` with no app, the app is taken from the next source down that gives `Fastapi` with an app. The source stays the winning one | Indexer |
-| WB5 | Whenever a lower source disagrees with a higher one, the higher source wins and the index raises one `FrameworkMismatch` whose subject is the binary. The pairs are the configuration against a compose command line, the compose command line against a Dockerfile command line, and any of them against the entry file's probe. A source disagrees when it gives another framework, or when the higher one gives `NoFramework` and a lower one gives a framework | Indexer |
+| WB5 | Whenever a lower source disagrees with a higher one, the higher source wins and the index raises one `FrameworkMismatch` whose subject is the binary. The pairs are the configuration against a compose command line, the compose command line against a Dockerfile command line, and any of them against the entry file's probe. A source disagrees when it gives another framework, or when the higher one gives `Vanilla` and a lower one gives a framework | Indexer |
 | WB6 | When a service runs a binary named by the mapping or the build target, and its program is `Module(m)` where `m` is neither the module path of the binary's entry nor that path without its last `.__main__`, the index raises one `EntryCommandMismatch` whose subject is the binary. The configuration's `entry` stays the authority | Indexer |
 | WB7 | The probe runs on the entry file of every binary whose project's language has a `ProbeFramework`, which in Release 1 is Python only, and runs again whenever that file's content hash changes. A TypeScript binary is not probed | Indexer |
 | WB8 | The decided framework and source are held by the binary's node, as `BinaryData { framework, framework_source }` | Indexer |
@@ -68,11 +68,11 @@ The test of WB8 runs through `build_workspace_layer` ([workspace-layer](./worksp
 
 | Binary | Configuration | Command line | Probe | Framework | Source |
 |---|---|---|---|---|---|
-| `api` of `billing-api` | none | `uvicorn billing.api:app ...`, `Dockerfile` | `Fastapi { app: billing.api.app }` | `Fastapi { app: Some(billing.api.app) }` | `Dockerfile` |
-| `worker` of `billing-api` | none | `python -m billing.worker`: no answer | `None` | `NoFramework` | `Entry` |
-| `api` of `ledger-api` | none | `uvicorn ledger.api:app ...`, `Dockerfile` | `Fastapi { app: ledger.api.app }` | `Fastapi { app: Some(ledger.api.app) }` | `Dockerfile` |
-| `consumer` of `ledger-api` | none | `python -m ledger.consumer run`: no answer | `None` | `NoFramework` | `Entry` |
-| `admin` of `web-app` | `framework: angular` | none: no service runs it | not probed (WB7) | `Angular` | `Declared` |
+| `api` of `billing-api` | absent | `uvicorn billing.api:app ...`, `Dockerfile` | `Fastapi { app: billing.api.app }` | `Fastapi { app: Some(billing.api.app) }` | `Dockerfile` |
+| `worker` of `billing-api` | absent | `python -m billing.worker`: no answer | `None` | `Vanilla` | `Entry` |
+| `api` of `ledger-api` | absent | `uvicorn ledger.api:app ...`, `Dockerfile` | `Fastapi { app: ledger.api.app }` | `Fastapi { app: Some(ledger.api.app) }` | `Dockerfile` |
+| `consumer` of `ledger-api` | absent | `python -m ledger.consumer run`: no answer | `None` | `Vanilla` | `Entry` |
+| `admin` of `web-app` | `framework: angular` | no service runs it | not probed (WB7) | `Angular` | `Declared` |
 
 No warning: each probe agrees with the higher source.
 
@@ -80,7 +80,7 @@ No warning: each probe agrees with the higher source.
 
 **Framework only.** `framework: fastapi` with no `app`, and a service running `uvicorn billing.api:app`, gives `Fastapi { app: Some(billing.api.app) }` with `Declared` (WB4).
 
-**Disagreement.** `framework: none` on a binary whose entry builds `app = FastAPI()` gives `NoFramework` with `Declared`, and one `FrameworkMismatch` (WB5). `framework: angular` on a binary that a compose command line runs as `uvicorn billing.api:app` gives `Angular` with `Declared`, and one `FrameworkMismatch` too (WB5).
+**Disagreement.** `framework: vanilla` on a binary whose entry builds `app = FastAPI()` gives `Vanilla` with `Declared`, and one `FrameworkMismatch` (WB5). `framework: angular` on a binary that a compose command line runs as `uvicorn billing.api:app` gives `Angular` with `Declared`, and one `FrameworkMismatch` too (WB5).
 
 **Wrong module.** A service mapped to `consumer`, whose entry is `src/ledger/worker.py`, running `python -m ledger.consumer`, gives one `EntryCommandMismatch` about `consumer` (WB6). When the command line chose the binary ([WV4](./service-matching.md#rules)), it matches the entry by definition and cannot raise this.
 
@@ -93,7 +93,7 @@ None. Disagreements are the warnings of WB5 and WB6. A warning prints as `warnin
 | `FrameworkMismatch` (WB5) | the binary | `framework of binary "<binary>" in project "<project>" is "<framework>" from <source>, but <other source> says "<other>": <source> wins` |
 | `EntryCommandMismatch` (WB6) | the binary | `service "<service>" runs module "<module>", but the entry of binary "<binary>" in project "<project>" is "<entry>": fix the command or the entry` |
 
-`<framework>` and `<other>` are `fastapi`, `angular` or `none`. `<source>` and `<other source>` are `the configuration`, `the compose command`, `the Dockerfile command` or `the entry file`; `<other source>` is the first lower source, in that order, that disagrees. `<entry>` is the configured entry, from the project. For example: `framework of binary "api" in project "billing-api" is "none" from the configuration, but the entry file says "fastapi": the configuration wins`, and `service "consumer" runs module "ledger.consumer", but the entry of binary "consumer" in project "ledger-api" is "src/ledger/worker.py": fix the command or the entry`.
+`<framework>` and `<other>` are `fastapi`, `angular` or `vanilla`. `<source>` and `<other source>` are `the configuration`, `the compose command`, `the Dockerfile command` or `the entry file`; `<other source>` is the first lower source, in that order, that disagrees. `<entry>` is the configured entry, from the project. For example: `framework of binary "api" in project "billing-api" is "vanilla" from the configuration, but the entry file says "fastapi": the configuration wins`, and `service "consumer" runs module "ledger.consumer", but the entry of binary "consumer" in project "ledger-api" is "src/ledger/worker.py": fix the command or the entry`.
 
 ## Success criteria
 
@@ -101,13 +101,13 @@ None. Disagreements are the warnings of WB5 and WB6. A warning prints as `warnin
 |---|---|---|
 | `rule_wb1_configuration_wins` | Unit | `framework: fastapi` with `app` in the configuration, and no probe, gives `Fastapi` with `Declared` |
 | `rule_wb1_entry_probe_gives_fastapi` | Unit | A probe with an app and no other source gives `Entry` |
-| `rule_wb1_nothing_gives_none` | Unit | `NoFramework`, `Entry` |
-| `rule_wb1_configured_none_is_declared` | Unit | `framework: none` gives `NoFramework`, `Declared` |
+| `rule_wb1_nothing_gives_vanilla` | Unit | `Vanilla`, `Entry` |
+| `rule_wb1_configured_vanilla_is_declared` | Unit | `framework: vanilla` gives `Vanilla`, `Declared` |
 | `rule_wb2_uvicorn_command_gives_fastapi_and_the_app` | Unit | `uvicorn billing.api:app` from compose gives `app == billing.api.app`, `Compose` |
 | `rule_wb2_gunicorn_with_uvicorn_worker_gives_fastapi` | Unit | `gunicorn -k uvicorn.workers.UvicornWorker billing.api:app` gives `Fastapi`, `Compose` |
 | `rule_wb3_app_is_held_as_a_qualified_name` | Unit | `billing.app:create_app` gives `billing.app.create_app` |
 | `rule_wb4_app_comes_from_a_lower_source` | Unit | `framework: fastapi` with no `app`, and a uvicorn command line, gives the command line's app with `Declared` |
-| `rule_wb5_configuration_none_with_an_app_in_the_entry_warns` | Unit | `NoFramework` and one `FrameworkMismatch` about the binary `api` of `billing-api`, with the message `framework of binary "api" in project "billing-api" is "none" from the configuration, but the entry file says "fastapi": the configuration wins` |
+| `rule_wb5_configuration_vanilla_with_an_app_in_the_entry_warns` | Unit | `Vanilla` and one `FrameworkMismatch` about the binary `api` of `billing-api`, with the message `framework of binary "api" in project "billing-api" is "vanilla" from the configuration, but the entry file says "fastapi": the configuration wins` |
 | `rule_wb5_configuration_against_a_compose_command_warns` | Unit | `framework: angular` with a compose command `uvicorn billing.api:app` on binary `api` of `billing-api` gives `Angular`, `Declared`, and one `FrameworkMismatch` with the message `framework of binary "api" in project "billing-api" is "angular" from the configuration, but the compose command says "fastapi": the configuration wins` |
 | `rule_wb5_compose_against_a_dockerfile_warns` | Unit | A compose command that gives no framework answer beside a Dockerfile command that gives `Fastapi`, and a compose command that gives `Fastapi` beside a Dockerfile command that gives none, raise no warning; a compose command and a Dockerfile command that give different frameworks give one `FrameworkMismatch`, and the compose one wins |
 | `rule_wb6_module_command_against_another_entry_warns` | Unit | `python -m ledger.consumer` with entry `src/ledger/worker.py`, for service `consumer` and binary `consumer` of `ledger-api`, gives one `EntryCommandMismatch` with the message `service "consumer" runs module "ledger.consumer", but the entry of binary "consumer" in project "ledger-api" is "src/ledger/worker.py": fix the command or the entry` |

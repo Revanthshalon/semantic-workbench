@@ -7,7 +7,7 @@ Depends on: [python-references](./python-references.md), [reach](./reach.md)
 
 ## Objective
 
-A binary whose framework is decided as none, such as a worker, a consumer, a scheduled job or a command-line tool, starts from its entry file. This feature fixes how such a binary's start shows in the graph: its module-level code, the main guard, `asyncio.run`, a `python -m` entry and callbacks, so that the code it runs is the walk from the binary through its entry. No new command is needed: the query layer already walks these edges. When it is done, billing's `worker` reaches `send_invoice` from its entry, and a function passed to `Thread(target=f)` is reached.
+A binary whose framework is decided as vanilla, such as a worker, a consumer, a scheduled job or a command-line tool, starts from its entry file. This feature fixes how such a binary's start shows in the graph: its module-level code, the main guard, `asyncio.run`, a `python -m` entry and callbacks, so that the code it runs is the walk from the binary through its entry. No new command is needed: the query layer already walks these edges. When it is done, billing's `worker` reaches `send_invoice` from its entry, and a function passed to `Thread(target=f)` is reached.
 
 ## Interface
 

@@ -143,7 +143,7 @@ The walk crosses all three layers and all four projects. Each edge's provenance 
 
 `acme()` holds the code layer too, and shows that:
 
-- Billing's `api` binary has `framework: Fastapi { app: billing.api.app }`, and `worker` has `framework: NoFramework`.
+- Billing's `api` binary has `framework: Fastapi { app: billing.api.app }`, and `worker` has `framework: vanilla`.
 - The route `GET /{invoice_id}` reaches billing's app through two `Mounts` edges, and has one route path: `GET /v1/invoices/{invoice_id}`, complete, served by `api`.
 - `r` in `process` has the inferred type `InvoiceRepo` from 2 call sites, and `r.save()` is a `Calls` edge to `InvoiceRepo.save` with `resolved_by: Flow`, and its reference is kept.
 - The file `routes/invoices.py` is reached by billing's `api` and the test `test_api.py`, and not by `worker`. Its handler `get_invoice` is also reached by ledger's `api`. `services.py` is reached by `worker` and the test `test_services.py`, and not by `api`. The package files `billing/__init__.py` and `billing/routes/__init__.py` are reached by billing's `api`.
@@ -195,7 +195,7 @@ For every Graph rule there is one small graph that breaks only that rule, and a 
 | `acme_is_stable` | Unit | Two calls to `acme()` give equal graphs, and the same 178 node ids and 112 reference ids |
 | `acme_walk_reaches_admin` | Unit | Over `acme()`'s edges: `Imports` into Class `Invoice` come from exactly `outbox.py`, `routes/invoices.py`, `worker.py`, `clients.py` and `consumer.py`, and not from `api.py`. `EntryPoint` leads from Binary `worker` to `worker.py`, and from Binary `consumer` to `consumer.py`. `Publishes` leads from Binary `worker` to `kafka/invoice.created`, `Subscribes` from Binary `consumer` to it. `Contains` leads from Project `billing-api` to `routes/invoices.py` and to Binary `api`. `Runs` leads from Service `api` of stack `billing-api` to that binary, and `ConnectsTo` from Binary `admin` to that service |
 | `acme_is_valid` | Unit | `acme().validate()` is empty, and `acme().nodes.len()` is 178, `acme().edges.len()` is 287 and `acme().references.len()` is 112 |
-| `acme_billing_api_is_fastapi` | Unit | `api` has `Framework::Fastapi { app: Some(billing.api.app) }`, `worker` has `Framework::NoFramework` |
+| `acme_billing_api_is_fastapi` | Unit | `api` has `Framework::Fastapi { app: Some(billing.api.app) }`, `worker` has `Framework::Vanilla` |
 | `acme_flow_edge_rests_on_inferred_type` | Unit | `r.save()` is a `Calls` edge with `resolved_by: Flow`, and `r` has an inferred type with evidence 2 |
 | `acme_route_has_one_route_path` | Unit | `GET /{invoice_id}` reaches billing's app through two `Mounts` edges, and has one route path, `GET /v1/invoices/{invoice_id}`, complete, served by `api` |
 | `acme_reach_follows_each_root` | Unit | The reach records listed under [The Acme Shop graph](#the-acme-shop-graph) hold, and `worker` does not reach `routes/invoices.py`, and `api` does not reach `services.py` |

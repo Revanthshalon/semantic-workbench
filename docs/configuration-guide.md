@@ -122,7 +122,7 @@ A local dependency is one project using another project's code.
 |---|---|
 | `name` | Required. Unique within the project |
 | `entry` | Required. The file the binary starts at, relative to the project. The file must exist |
-| `framework` | Optional. What the binary is built on. For `python`: `fastapi` or `none`. For `typescript`: `angular` or `none`. Default: read, as described below |
+| `framework` | Optional. What the binary is built on. For `python`: `fastapi` or `vanilla`. For `typescript`: `angular` or `vanilla`. Default: read, as described below |
 | `app` | Optional, with `fastapi` only. The app, written `module:attribute` as uvicorn writes it, such as `billing.app:create_app`. It names an app object, or a function that returns one |
 
 Binaries are always written by hand; they are never detected. List them when one project runs as several things, such as an API and a worker. Services and links can then refer to the exact one.
@@ -132,14 +132,14 @@ Binaries are always written by hand; they are never detected. List them when one
 1. The binary's `framework` and `app`.
 2. The command line of a service that runs the binary, such as `uvicorn billing.api:app` or `fastapi run src/billing/api.py`: its compose `command`, else its Dockerfile's `CMD`.
 3. The entry file: it imports `fastapi` and builds a `FastAPI(...)` app at module level, or defines a function that returns one.
-4. Otherwise `none`: a plain binary.
+4. Otherwise `vanilla`: a plain binary.
 
 A framework is set on a binary, never on a project. Write `app` only when steps 2 and 3 cannot find it, typically for an app factory imported into the entry file from another module. When a lower source disagrees with a higher one, the higher one wins and `index` warns. [python-parsing.md](./python-parsing.md#how-a-binarys-framework-is-decided) explains what each framework changes in the graph.
 
 ```yaml
 binaries:
   - {name: api,    entry: src/billing/main.py, framework: fastapi, app: billing.app:create_app}
-  - {name: worker, entry: src/billing/worker.py}    # read from its files: none
+  - {name: worker, entry: src/billing/worker.py}    # read from its files: vanilla
 ```
 
 ### `links`: who talks to whom at run time
@@ -317,7 +317,7 @@ The shape that is checked:
 2. `version` is `1`.
 3. There is at least one project. Each project `id` is kebab-case and unique.
 4. No project path is the same as, or inside, another's.
-5. `dependency_manager` suits `language`. A binary's `framework` suits its project's `language`: `fastapi` with `python`, `angular` with `typescript`, `none` with either. `app` appears only on a binary whose `framework` is `fastapi`, and has the form `module:attribute`.
+5. `dependency_manager` suits `language`. A binary's `framework` suits its project's `language`: `fastapi` with `python`, `angular` with `typescript`, `vanilla` with either. `app` appears only on a binary whose `framework` is `fastapi`, and has the form `module:attribute`.
 6. Every project named in `dependencies.local`, `links`, `compose[].projects` (when given) or `compose[].services` exists. A dependency or a link never names its own project.
 7. Every `binary` named exists in the project it refers to. Binary names are unique within a project.
 8. `import_names` are unique across the workspace.

@@ -116,12 +116,12 @@ for pid, lang in PROJECTS:
 
 # Binaries and their entry files
 FASTAPI_DF = lambda app: {"framework": {"type": "fastapi", "app": app}, "framework_source": "dockerfile"}
-NO_FRAMEWORK = {"framework": {"type": "none"}, "framework_source": "entry"}
+VANILLA = {"framework": {"type": "vanilla"}, "framework_source": "entry"}
 BINARIES = [
     ("billing-api", "api", "src/billing/api.py", FASTAPI_DF("billing.api.app")),
-    ("billing-api", "worker", "src/billing/worker.py", NO_FRAMEWORK),
+    ("billing-api", "worker", "src/billing/worker.py", VANILLA),
     ("ledger-api", "api", "src/ledger/api.py", FASTAPI_DF("ledger.api.app")),
-    ("ledger-api", "consumer", "src/ledger/consumer.py", NO_FRAMEWORK),
+    ("ledger-api", "consumer", "src/ledger/consumer.py", VANILLA),
     ("web-app", "admin", "projects/admin/src/main.ts",
      {"framework": {"type": "angular"}, "framework_source": "declared"}),
 ]

@@ -17,7 +17,7 @@ A binary is one runnable entry point inside a project. Binaries are always writt
 |---|---|---|
 | `name` | yes | Unique within the project ([CF7](./cross-references.md#rules)) |
 | `entry` | yes | The file the binary starts at, relative to the project. The file must exist ([CF19](./README.md#rule-ids), checked by `workspace-indexing`) |
-| `framework` | no | What the binary is built on. For `python`: `fastapi` or `none`. For `typescript`: `angular` or `none`. Absent: read from the files |
+| `framework` | no | What the binary is built on. For `python`: `fastapi` or `vanilla`. For `typescript`: `angular` or `vanilla`. Absent: read from the files |
 | `app` | no | With `fastapi` only. The app, written `module:attribute` as uvicorn writes it, such as `billing.app:create_app`. It names an app object, or a function that returns one |
 
 ```rust
@@ -36,7 +36,7 @@ pub struct RawBinary {
 pub struct Binary {
     pub name: String,
     pub entry: RelPath,                      // relative to the project; a leading `..` is refused by [N3](../graph-model/scope-and-origin.md#rules) when its `File` node is built
-    pub framework: Option<FrameworkName>,    // None: read from the files. `none` in YAML is FrameworkName::NoFramework
+    pub framework: Option<FrameworkName>,    // None: read from the files. `vanilla` in YAML is FrameworkName::Vanilla
     pub app: Option<AppRef>,                 // only with FrameworkName::Fastapi
 }
 
@@ -51,13 +51,13 @@ impl AppRef {
 impl fmt::Display for AppRef { /* module:attribute */ }
 ```
 
-`FrameworkName` is the domain enum of [node-data](../graph-model/node-data.md): `NoFramework`, `Fastapi`, `Angular`, with the storage names `none`, `fastapi` and `angular`. `RelPath` is from [names-and-paths](../graph-model/names-and-paths.md).
+`FrameworkName` is the domain enum of [node-data](../graph-model/node-data.md): `Vanilla`, `Fastapi`, `Angular`, with the storage names `vanilla`, `fastapi` and `angular`. `RelPath` is from [names-and-paths](../graph-model/names-and-paths.md).
 
 ## Rules
 
 | Id | Rule | Enforced |
 |---|---|---|
-| CF5 | `dependency_manager` suits `language`: `poetry` or `uv` with `python`; `npm`, `pnpm`, `yarn` or `bun` with `typescript`. A binary's `framework` suits its project's `language`: `fastapi` with `python`, `angular` with `typescript`, `none` with either. `app` appears only on a binary whose `framework` is `fastapi`, and has the form `module:attribute` | Build |
+| CF5 | `dependency_manager` suits `language`: `poetry` or `uv` with `python`; `npm`, `pnpm`, `yarn` or `bun` with `typescript`. A binary's `framework` suits its project's `language`: `fastapi` with `python`, `angular` with `typescript`, `vanilla` with either. `app` appears only on a binary whose `framework` is `fastapi`, and has the form `module:attribute` | Build |
 
 ## Behaviour
 
@@ -65,15 +65,15 @@ impl fmt::Display for AppRef { /* module:attribute */ }
 
 **An app factory.** The sample's billing `api` writes `framework: fastapi` and `app: billing.app:create_app`: `framework` is `Some(Fastapi)`, and `app` has module `billing.app` and attribute `create_app`.
 
-**`none`.** `framework: none` gives `Some(FrameworkName::NoFramework)`: decided, with no framework. That differs from an absent `framework`, which leaves the decision to the files.
+**`vanilla`.** `framework: vanilla` gives `Some(FrameworkName::Vanilla)`: decided, with no framework. That differs from an absent `framework`, which leaves the decision to the files.
 
-**What decides an absent framework.** The configuration's `framework` and `app` come first; then the command line of a service that runs the binary; then the entry file; otherwise `none`. That order, and the warnings when sources disagree, are owned by [binary-frameworks](../workspace-indexing/binary-frameworks.md) in `workspace-indexing` (ADR 0015).
+**What decides an absent framework.** The configuration's `framework` and `app` come first; then the command line of a service that runs the binary; then the entry file; otherwise `vanilla`. That order, and the warnings when sources disagree, are owned by [binary-frameworks](../workspace-indexing/binary-frameworks.md) in `workspace-indexing` (ADR 0015).
 
 **Broken binaries.**
 
 - `language: python` with `dependency_manager: pnpm` gives CF5 at `projects[0].dependency_manager`.
 - A binary of a `python` project with `framework: angular` gives CF5 at `projects[0].binaries[0].framework`.
-- `app: billing.app:create_app` with no `framework`, or with `framework: none`, gives CF5 at `projects[0].binaries[0].app`.
+- `app: billing.app:create_app` with no `framework`, or with `framework: vanilla`, gives CF5 at `projects[0].binaries[0].app`.
 - `app: billing.app.create_app` with `framework: fastapi` gives CF5: it has no `:`.
 
 ## Errors
@@ -97,7 +97,7 @@ The rule tests run through `validate` ([validated-model](./validated-model.md)).
 | `rule_cf5_framework_suits_language` | Unit | A `python` project's binary with `framework: angular` gives exactly one problem, `Cf5` at `projects[0].binaries[0].framework` |
 | `rule_cf5_app_needs_fastapi` | Unit | `app: billing.app:create_app` with no `framework` gives exactly one problem, `Cf5` at `projects[0].binaries[0].app` |
 | `rule_cf5_app_needs_module_and_attribute` | Unit | `app: billing.app.create_app` with `framework: fastapi` gives exactly one problem, `Cf5` |
-| `none_is_no_framework` | Unit | `framework: none` gives `Some(FrameworkName::NoFramework)` |
+| `vanilla_framework_is_decided` | Unit | `framework: vanilla` gives `Some(FrameworkName::Vanilla)` |
 | `absent_framework_is_none` | Unit | Billing's `worker` in the Acme configuration has `framework: None` |
 | `app_keeps_module_and_attribute` | Unit | `billing.app:create_app` gives module `billing.app` and attribute `create_app`, and prints back as written |
 | `acme_has_five_binaries` | Unit | The Acme configuration gives binaries `api`, `worker`, `api`, `consumer`, `admin`, and `admin` has `Some(Angular)` |

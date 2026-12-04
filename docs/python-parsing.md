@@ -592,19 +592,19 @@ The workspace layer decides it, in the [workspace-indexing spec](./spec/workspac
 | 1 | The configuration: `binaries[].framework` and `binaries[].app` | The framework, and the app | `{name: api, entry: src/billing/main.py, framework: fastapi, app: billing.app:create_app}` |
 | 2 | The command line of a service that runs the binary: its compose `command` and `entrypoint`, else its Dockerfile's `CMD` and `ENTRYPOINT` (see [The command a service runs](#the-command-a-service-runs)) | The framework, and the app | `uvicorn billing.api:app`, `fastapi run src/billing/api.py`, `gunicorn -k uvicorn.workers.UvicornWorker billing.api:app` |
 | 3 | The entry file | The framework, and the app | It imports from `fastapi`, and binds `FastAPI(...)` to a name at module level, or defines a function that returns one |
-| 4 | None of the above | `none`: a plain binary, with `framework_source: entry`, the last source read. A configuration that writes `framework: none` gives `declared` instead, at source 1 | Billing's `worker` |
+| 4 | None of the above | `vanilla`: a plain binary, with `framework_source: entry`, the last source read. A configuration that writes `framework: vanilla` gives `declared` instead, at source 1 | Billing's `worker` |
 
 The framework is set on a binary only, never on a project. A project's library files need no setting: the framework's rules read every file that imports it (principle 3).
 
 Source 3 reads only the entry file, with the same tree-sitter grammar, and only its imports and module-level statements. It is cheap, and it runs again whenever the entry file's content hash changes.
 
-**What is stored.** The binary's node carries `framework` (`fastapi` or `none`), `app` (the app's qualified name, such as `billing.api.app`) and `framework_source` (`declared`, `compose`, `dockerfile` or `entry`). `node` on a binary shows all three.
+**What is stored.** The binary's node carries `framework` (`fastapi` or `vanilla`), `app` (the app's qualified name, such as `billing.api.app`) and `framework_source` (`declared`, `compose`, `dockerfile` or `entry`). `node` on a binary shows all three.
 
 **When the sources disagree.** A higher source wins, and the indexer raises a warning:
 
 | Warning code | Raised when | Subject |
 |---|---|---|
-| `FrameworkMismatch` | The configuration or the compose command names one framework, and the entry file clearly builds another, or names none while it builds an app | The binary |
+| `FrameworkMismatch` | The configuration or the compose command names one framework, and the entry file clearly builds another, or names vanilla while it builds an app | The binary |
 | `FrameworkAppNotFound` | A FastAPI binary's `app` names nothing that the index found, or nothing that is a `FastAPI(...)` app or a function that returns one | The binary |
 | `EntryCommandMismatch` | A compose command names a module other than the binary's configured `entry`, such as `python -m ledger.consumer` for an entry of `src/ledger/worker.py` | The binary |
 
@@ -612,13 +612,13 @@ Source 3 reads only the entry file, with the same tree-sitter grammar, and only 
 
 - The app's node is known before resolution, so a route's chain of `Mounts` has a fixed end. A route belongs to every binary whose `app` its chain reaches.
 - The plain-binary rules (main guard, `-m`, callbacks) are checked against binaries known to be plain, so a FastAPI binary's entry is not reported as "does nothing".
-- A project whose binaries are all `none`, and whose files never import `fastapi`, runs the core alone.
+- A project whose binaries are all `vanilla`, and whose files never import `fastapi`, runs the core alone.
 
 **What it does not change.** The FastAPI rules still run on every file that imports `fastapi`, because of principle 3. Take `shared-api`, which has no binaries: if it defined an `APIRouter` that billing's app mounts, that router and its routes are read, and they belong to billing's `api` binary through the mount.
 
 ## Plain binary: no framework
 
-A binary whose framework is decided as `none`. Typical examples are a worker, a consumer, a scheduled job or a command line tool. Billing's `worker` and ledger's `consumer` are both plain binaries.
+A binary whose framework is decided as `vanilla`. Typical examples are a worker, a consumer, a scheduled job or a command line tool. Billing's `worker` and ledger's `consumer` are both plain binaries.
 
 ### How it starts
 
@@ -918,7 +918,7 @@ Each phase ends in something tested on its own. The phases follow step 5 and use
 
 | Phase | Delivers | Needs | Tested by |
 |---|---|---|---|
-| P0 | Binary framework: the two configuration fields, the three sources in order, then `none`, the stored data, the warnings | Step 2's 2C, step 4's 4B, 4H | One test per source. A higher source beats a lower one and raises `FrameworkMismatch`. A factory app needs the configuration. `python -m` against a different entry raises `EntryCommandMismatch` |
+| P0 | Binary framework: the two configuration fields, the three sources in order, then `vanilla`, the stored data, the warnings | Step 2's 2C, step 4's 4B, 4H | One test per source. A higher source beats a lower one and raises `FrameworkMismatch`. A factory app needs the configuration. `python -m` against a different entry raises `EntryCommandMismatch` |
 | P1 | Core definitions: every node kind and every detail in the tables above | Step 5's 5B, the typed node data | One test per row of the definitions and details tables, on strings of Python |
 | P2 | Core references: `Implements`, `Overrides`, `TypeOf`, `Returns`, `References`, `Exports`, `type_only` imports. Call sites, bindings (module, function, class, `for` and `with` targets) and returns, with their shapes. Stub files | P1, 5C | One test per row of the references table. An import under `if TYPE_CHECKING:` is `type_only`. One test per shape, including a template's holes, `Item` with each accessor, `Collection` from a comprehension, and `Spread`. A body that can end without `return` gives a return of `None`. A `.pyi` file's nodes belong to its own `File` |
 | P3 | Resolution (2a): re-exports, following annotations, inherited members, names and fields bound once, `functools.partial`, stub annotations, and `resolved_by` on every edge | P2, 5D, 5E | A re-export chain across projects, `resolved_by: re_export`. A cycle in re-exports ends. `invoice.total()` through an annotation. `self.repo = InvoiceRepo()` then `self.repo.save()`. A call through `partial`. An annotation found only in the stub. An unannotated receiver stays unresolved. One test per `resolved_by` value |

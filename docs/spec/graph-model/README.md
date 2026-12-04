@@ -90,7 +90,7 @@ Enums:
 - **A variant holds its data.** When a value is one of several things, and each thing has its own fields, it is one enum whose variants hold those fields. It is never a tag beside an optional struct. `NodeKind`, `EdgeKind`, `Framework`, `Provenance`, `Scope`, `Origin`, `Shape`, `Root` and `ParseStatus` all follow this.
 - **Kinds that share data share a type.** `NodeKind::Function(Callable)` and `NodeKind::Method(Callable)`. A kind without data is a unit variant: `NodeKind::Network`, `EdgeKind::Calls`.
 - **A fieldless twin names a kind.** Code that needs a kind without its data, to filter, to hash into an id, to store or to look up a rule table, uses a fieldless enum beside the data enum: `NodeKindName`, `EdgeKindName`, `FrameworkName`. `fn name(&self)` maps one to the other in one `match`. The id hashes the name, never the data ([N2](./node-identity.md#rules)).
-- **Absence is `Option`.** No enum has a `None` variant: it would shadow `Option::None`, and give two ways to say "nothing". A choice that is a real answer gets a name of its own, as `Framework::NoFramework` does for a binary decided to have no framework.
+- **Absence is `Option`.** No enum has a `None` variant: it would shadow `Option::None`, and give two ways to say "nothing". A choice that is a real answer gets a name of its own, as `Framework::Vanilla` does for a binary decided to have no framework.
 - **Matches are exhaustive.** No `match` in `src/domain` on these enums has a `_` arm, and none of them is `#[non_exhaustive]`. The crate is one binary, so a new kind should break every match that has to decide about it.
 - **Flags stay `bool`** when each is an independent yes or no and every combination is valid, as `is_async`, `is_static`, `is_abstract`, `is_exported` and `type_only` are. A choice between two named things is an enum: `DependencyScope::Build` or `Dev`, never `is_dev`.
 - **Large variants are boxed.** clippy's `large_enum_variant` is denied in this crate. A variant that trips it holds its data in a `Box`, such as `NodeKind::Function(Box<Callable>)`. Which variants need it is found by clippy, not decided here.
@@ -166,8 +166,8 @@ Each query works only if the model keeps certain rules.
 | The release a graph was built from | A checkout is kept for each project, not one for the workspace, so that the `operational-support` mode can check each project against its release branch |
 | Node data | Part of the kind, as an edge's data is. A field a kind does not have cannot be set. In Rust, each `NodeKind` variant holds its data, so there is no separate data field |
 | Rust types | Newtypes for every value with a rule, data held inside enum variants, a fieldless `...Name` enum where a kind is needed without its data, no `None` variants. Rules N1, N8, E4, L2, P3, U2 and Y3 are kept by the types, and part of N10 and C2 |
-| A binary with no framework | `Framework::NoFramework`, stored as `none`, not an absent value, so that the configuration's "not given" stays distinct from "decided: none" |
-| A plain binary's `framework_source` | `Entry`, the last source read, or `Declared` when the configuration writes `framework: none` |
+| A binary with no framework | `Framework::Vanilla`, stored as `vanilla`, not an absent value, so that the configuration's "not given" stays distinct from "decided: vanilla" |
+| A plain binary's `framework_source` | `Entry`, the last source read, or `Declared` when the configuration writes `framework: vanilla` |
 | Language | On the `Project` node, from the configuration, and on the file record, detected. Not on code nodes |
 | Types carried from callers | Only when every call site in the workspace passes the same class. Such edges have `resolved_by: Flow`, and their references are kept. Up to 10 rounds by default, set by `analysis.flow_rounds` |
 | How an edge was resolved | Provenance stays coarse. Every resolved edge records `resolved_by`, the rule that connected it. No `Flow` provenance |

@@ -74,7 +74,7 @@ Every message is an exact template, and a problem prints as `<field>: <message> 
 | Condition | Error or code | Field and message | Exit code |
 |---|---|---|---|
 | `version` other than `1` | `ConfigProblem { rule: Cf2, .. }` | `version`: `must be 1, not <version>` | `1` |
-| A value outside its list | `ConfigProblem { rule: Cf25, .. }` | The value's field: `"<value>" is not one of <list>`. The lists are `language`: `"python" or "typescript"`; `dependency_manager`: `"poetry", "uv", "npm", "pnpm", "yarn" or "bun"`; `framework`: `"fastapi", "angular" or "none"`; `scope`: `"build" or "dev"`; `via`: `"http", "grpc", "topic", "queue" or "database"`; `role`: `"publish" or "subscribe"`; `provider`: `"copilot-cli", "ollama" or "claude"` | `1` |
+| A value outside its list | `ConfigProblem { rule: Cf25, .. }` | The value's field: `"<value>" is not one of <list>`. The lists are `language`: `"python" or "typescript"`; `dependency_manager`: `"poetry", "uv", "npm", "pnpm", "yarn" or "bun"`; `framework`: `"fastapi", "angular" or "vanilla"`; `scope`: `"build" or "dev"`; `via`: `"http", "grpc", "topic", "queue" or "database"`; `role`: `"publish" or "subscribe"`; `provider`: `"copilot-cli", "ollama" or "claude"` | `1` |
 | A malformed `RelPath` field | `ConfigProblem { rule: Cf25, .. }` | The path's field: `"<path>" is not a plain relative path: no leading "./" or "/", no "..", and not empty` | `1` |
 | Any rule broken | `Err(Vec<ConfigProblem>)` with every problem; `load` wraps it in `ConfigError::Invalid` ([loading](./loading.md)) | One line per problem | `1` |
 

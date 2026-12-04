@@ -34,7 +34,7 @@ CREATE TABLE nodes (
   -- ProjectData
   language        TEXT CHECK (language IN ('python', 'typescript')),
   -- BinaryData
-  framework        TEXT CHECK (framework IN ('fastapi', 'angular', 'none')),
+  framework        TEXT CHECK (framework IN ('fastapi', 'angular', 'vanilla')),
   framework_source TEXT CHECK (framework_source IN ('declared', 'compose', 'dockerfile', 'entry')),
   app              TEXT,
   -- Doc, Callable, TypeDecl, Member
@@ -496,7 +496,7 @@ All Unit, on SQLite only, in the adapter's tests. Each schema test creates the s
 | `schema_refuses_empty_warning_message` | Unit | (A1) |
 | `schema_refuses_warning_about_a_missing_node` | Unit | (A2) |
 | `schema_refuses_kind_data_on_other_kinds` | Unit | A `function` with `language`, a `binary` with no `framework`, a `route` with no `route_method` are each refused (N8) |
-| `schema_refuses_app_without_fastapi` | Unit | `app` with `framework` `none`, and `router_prefix` with `role` `app`, are refused (N10) |
+| `schema_refuses_app_without_fastapi` | Unit | `app` with `framework` `vanilla`, and `router_prefix` with `role` `app`, are refused (N10) |
 | `schema_refuses_resolved_by_on_the_wrong_edge` | Unit | `resolved_by` on a `compose` `uses` edge, `flow` on `imports`, `mounts` without `framework`, `requests` without `route_match`, `sends` without `message_match`, `invokes` without `command_match` are each refused (E13) |
 | `schema_refuses_type_only_off_imports` | Unit | `import_type_only` on a `calls` edge is refused |
 | `schema_refuses_complete_path_with_unknown_part` | Unit | `full_path` `{?}/invoices` with `complete` `1` is refused (U2) |

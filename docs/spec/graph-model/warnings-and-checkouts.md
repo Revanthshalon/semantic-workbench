@@ -37,7 +37,7 @@ Something the indexer noticed that does not stop the run. The warnings of the la
 | `NetworkNameUnknown` | A network's real name cannot be read and the configuration does not give it | The network |
 | `LinkWithoutSharedNetwork` | A link joins two services that share no network | The project or binary that makes the link |
 | `DependencyPathNotAProject` | A dependency manager's file names a local path that is not a listed project | The project whose file names it |
-| `FrameworkMismatch` | The configuration or a compose command names one framework for a binary, and its entry file builds another, or names none while it builds an app | The binary |
+| `FrameworkMismatch` | The configuration or a compose command names one framework for a binary, and its entry file builds another, or names vanilla while it builds an app | The binary |
 | `FrameworkAppNotFound` | A FastAPI binary's `app` names no node, or a node that is not an app or a function that returns one | The binary |
 | `EntryCommandMismatch` | A service's command line, from compose or its Dockerfile, runs a module other than the binary's configured entry | The binary |
 | `DockerfileUnreadable` | A service's Dockerfile is missing, or its bytes are not valid UTF-8 | The service |

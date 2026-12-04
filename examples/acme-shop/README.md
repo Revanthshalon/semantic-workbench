@@ -253,7 +253,7 @@ Building the graph showed where the spec was silent or wrong. Each gap is now se
 | "`routes/invoices.py` is reached by `api` only" read as if ledger's `api` were excluded | Reach is per node. The file is reached by billing's `api` and `test_api.py`; its handler also by ledger's `api` | [domain-model.md, Reach](../../docs/domain-model.md#reach) and the fixture checks |
 | `set_defaults(func=f)` fell under two rules | Both edges are intended: `Handles` from the command, `References` to `f` | [python-parsing.md, argparse](../../docs/python-parsing.md#command-line-binaries-argparse) |
 | `class InvoiceRow(Base)` with `Base = declarative_base()` | Stays unresolved: there is no class to point at. SQLAlchemy 2's `DeclarativeBase` resolves | python-parsing.md, References, `Extends` |
-| A plain binary's `framework_source` | `entry`, or `declared` when the configuration writes `framework: none` | domain-model.md, node data, and python-parsing.md, framework |
+| A plain binary's `framework_source` | `entry`, or `declared` when the configuration writes `framework: vanilla` | domain-model.md, node data, and python-parsing.md, framework |
 | A stack's origin when its name comes from the configuration | `Declared`. `Parsed` when the name comes from the compose file or its folder | [domain-model.md, Origin](../../docs/domain-model.md#origin) |
 | The fixture `repo` takes an inferred return the examples did not list | Correct by the existing rule; now listed | example-workspace.md and the fixture checks |
 

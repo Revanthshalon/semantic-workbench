@@ -62,7 +62,7 @@ CREATE TABLE nodes (
   -- ProjectData
   language        TEXT CHECK (language IN ('python', 'typescript')),
   -- BinaryData
-  framework        TEXT CHECK (framework IN ('fastapi', 'angular', 'none')),
+  framework        TEXT CHECK (framework IN ('fastapi', 'angular', 'vanilla')),
   framework_source TEXT CHECK (framework_source IN ('declared', 'compose', 'dockerfile', 'entry')),
   app              TEXT,
   -- Doc, Callable, TypeDecl, Member
@@ -398,7 +398,7 @@ One row per node, for both layers. Each column is the field of the same name in 
 | `hosts` | `service`, `external_service`. A JSON array of text, `[]` when empty |
 | `aliases` | `service`, `external_service`. A JSON object of network qualified name to array of text, keys sorted, `{}` when empty |
 | `command_program`, `command_path`, `command_options`, `command_help` | `command`. All but `command_help` always; the path and the options are JSON arrays |
-- **Rows map to enum variants.** The store reads `kind` into a `NodeKindName`, then builds the variant with its data from that kind's columns. `framework` `none` is `Framework::NoFramework`, and `app` is read only into `Framework::Fastapi`. On `edges`, `note` is read only into `Provenance::Declared`. On `project_checkouts`, an empty `commit` is no `Head`.
+- **Rows map to enum variants.** The store reads `kind` into a `NodeKindName`, then builds the variant with its data from that kind's columns. `framework` `vanilla` is `Framework::Vanilla`, and `app` is read only into `Framework::Fastapi`. On `edges`, `note` is read only into `Provenance::Declared`. On `project_checkouts`, an empty `commit` is no `Head`.
 - **The kind is not checked by the table.** There are 33 kinds and the list grows with each language. The domain types already refuse an unknown kind.
 - **`nodes_qualified_name`** serves the `scope:qualified name` form of naming a node.
 - **`nodes_file`** serves "every node in this file", which `node --file` and the replacing of a file both need.

@@ -23,7 +23,7 @@ Each column is the field of the same name. The node data of a kind fills its own
 | `scope_type`, `scope_name` | every node | `scope()` |
 | `path`, `start_line`, `start_column`, `end_line`, `end_column` | parsed nodes | `origin()` |
 | `language` | `project`, always | `ProjectData::language`. Code nodes have no language: it is the file's, in `files` |
-| `framework`, `framework_source` | `binary`, always | `BinaryData`. `Framework::NoFramework` is `none` |
+| `framework`, `framework_source` | `binary`, always | `BinaryData`. `Framework::Vanilla` is `vanilla` |
 | `app` | `binary`, when `framework` is `fastapi` and the app is known | `Framework::Fastapi { app }` |
 | `doc` | callables, type declarations, `file`, `module`, `namespace` | `Callable::doc`, `TypeDecl::doc`, `Doc::doc` |
 | `signature`, `visibility`, `is_exported`, `is_abstract`, `decorators`, `type_parameters` | callables and type declarations | `Callable`, `TypeDecl` |
@@ -90,7 +90,7 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 
 | Id | Rule | Enforced |
 |---|---|---|
-| ST22 | A row is read by its kind first: `kind` is read into a `NodeKindName` or `EdgeKindName`, then the variant is built with its data from that kind's columns only. `framework` `none` is `Framework::NoFramework`; `app` is read only into `Framework::Fastapi`; `note` is read only into `Provenance::Declared`; a `NULL` `commit_id` is no `Head` | Indexer |
+| ST22 | A row is read by its kind first: `kind` is read into a `NodeKindName` or `EdgeKindName`, then the variant is built with its data from that kind's columns only. `framework` `vanilla` is `Framework::Vanilla`; `app` is read only into `Framework::Fastapi`; `note` is read only into `Provenance::Declared`; a `NULL` `commit_id` is no `Head` | Indexer |
 | ST23 | Every value read back is built through its constructor or `restore`: nodes with `Node::restore` ([building-nodes](../graph-model/building-nodes.md)), `Edge::restore`, `UnresolvedReference::restore`, `Warning::new`, `CallSite::new`, `Candidates::new`, and the `parse` of each newtype. A row that does not build is an error, never skipped | Indexer |
 | ST44 | The store sets the `stage` of an edge from the writer operation that writes it, as the table above says. The caller does not supply it, and no read returns it | Indexer |
 | ST47 | `replace_file` gives an edge `stage` `1` when its `resolved_by` is `None`, and `stage` `2a` when it is a stage 2a resolution, any `resolved_by` but `Flow`, `RouteMatch`, `MessageMatch` and `CommandMatch`. A parse never makes such an edge: only seeding a store from a `Graph` does ([memory-store](./memory-store.md)) | Indexer |
@@ -100,7 +100,7 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 
 **Billing's `api` binary.** Written as `kind` `binary`, `framework` `fastapi`, `framework_source` from its data, `app` `billing.api.app`. Read back as `NodeKind::Binary(BinaryData { framework: Framework::Fastapi { app: Some(billing.api.app) }, .. })`.
 
-**Billing's `worker` binary.** `framework` `none`, `app` `NULL`. Read back as `Framework::NoFramework` (ST22).
+**Billing's `worker` binary.** `framework` `vanilla`, `app` `NULL`. Read back as `Framework::Vanilla` (ST22).
 
 **The `ledger-consumer run` command.** `command_program` `ledger-consumer`, `command_path` `["run"]`, `command_options` as a JSON array, `command_help` `NULL` when it has none.
 
@@ -122,7 +122,7 @@ The edge's `id` column is the store's own row number, and its `stage` is set by 
 | Test | Level | Asserts |
 |---|---|---|
 | `round_trip_of_acme` | Store | After `seed` of `acme()`, every node read with `node`, every edge read with `edges`, every file record, warning and checkout, every call site, binding and return from a writer's `call_sites`, every reference from a writer's `unresolved`, and every stage 2 record from the analysis reads, equal what `acme()` holds (ST24) |
-| `binary_framework_round_trips` | Store | Billing's `api` reads back with `Fastapi { app: Some(billing.api.app) }`, and `worker` with `NoFramework` (ST22) |
+| `binary_framework_round_trips` | Store | Billing's `api` reads back with `Fastapi { app: Some(billing.api.app) }`, and `worker` with `Vanilla` (ST22) |
 | `declared_note_round_trips` | Store | A declared `ConnectsTo` edge with note `via the gateway` reads back with that note, and a `Compose` edge with no note (ST22) |
 | `checkout_without_head_round_trips` | Store | `ProjectCheckout { project: web-app, head: None }` reads back with `head: None` (ST22) |
 | `reference_kind_data_round_trips` | Store | An `Imports` reference with specifier `pydantic.BaseModel`, alias `None` and `type_only` false, and a `Sends` reference with name `invoice.created`, read back equal, with id `e4a4bafef9607dfa` for the first (ST15, ST24) |

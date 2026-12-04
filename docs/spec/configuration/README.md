@@ -106,7 +106,7 @@ A project may sit outside the workspace root, such as `../billing-api`. Prefer r
 |---|---|
 | Runtime links | Declared by hand in Release 1 (ADR 0004). A wrong edge costs more than a missing one, because an AI tool acts on it |
 | Binaries | Always written by hand, never detected |
-| A binary's framework | Set on a binary, never on a project. Absent means "read from the files", which `workspace-indexing` decides. `none` means "decided: no framework" |
+| A binary's framework | Set on a binary, never on a project. Absent means "read from the files", which `workspace-indexing` decides. `vanilla` means "decided: no framework" |
 | Which rules `check` runs | `CF1` to `CF13` and `CF20` to `CF25`, which need only the configuration. The rules that need other files run at the start of `index` |
 | `init` once only | `init` refuses a workspace that already has a configuration (ADR 0023). Linking skills later is `workbench skills link`, owned by [`skills`](../skills/link-commands.md) |
 | What `init` writes besides the configuration | `init` writes all eight files, skills and ops included ([init-files](./init-files.md)). The text of the skills belongs to [`skills`](../skills/skill-files.md); the `.gitignore` line belongs to [graph-file-ignored](../ground-rules/graph-file-ignored.md) |

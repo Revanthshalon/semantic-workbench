@@ -18,9 +18,9 @@ The fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `language` | `Language` | `Python` or `TypeScript` |
-| `framework` | `Framework` | `NoFramework` (a plain binary, decided to have no framework), `Fastapi { app }` or `Angular` |
+| `framework` | `Framework` | `Vanilla` (a plain binary, decided to have no framework), `Fastapi { app }` or `Angular` |
 | `app` | `QualifiedName`, optional | Inside `Fastapi` only: the qualified name of the binary's app, such as `billing.api.app` |
-| `framework_source` | `FrameworkSource` | Where `framework` came from: `Declared` (the configuration), `Compose` (a compose command), `Dockerfile` (a Dockerfile's `CMD` or `ENTRYPOINT`) or `Entry` (the entry file). A plain binary has `Entry`, the last source read, unless the configuration writes `framework: none`, which gives `Declared` |
+| `framework_source` | `FrameworkSource` | Where `framework` came from: `Declared` (the configuration), `Compose` (a compose command), `Dockerfile` (a Dockerfile's `CMD` or `ENTRYPOINT`) or `Entry` (the entry file). A plain binary has `Entry`, the last source read, unless the configuration writes `framework: vanilla`, which gives `Declared` |
 | `doc` | text, optional | The doc string |
 | `signature` | text, optional | The declaration as written, on one line |
 | `visibility` | `Visibility`, optional | `Public`, `Private`, `Protected` or `Internal` |
@@ -97,9 +97,9 @@ pub enum ParamSource { Path, Query, Header, Cookie, Body, Form, File }
 // node/framework.rs
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Framework { #[serde(rename = "none")] NoFramework, Fastapi { app: Option<QualifiedName> }, Angular }   // app by type (N10)
+pub enum Framework { #[serde(rename = "vanilla")] Vanilla, Fastapi { app: Option<QualifiedName> }, Angular }   // app by type (N10)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum FrameworkName { NoFramework, Fastapi, Angular }   // what the configuration names. as_str: "none", "fastapi", "angular"
+pub enum FrameworkName { Vanilla, Fastapi, Angular }   // what the configuration names. as_str: "vanilla", "fastapi", "angular"
 impl Framework { pub fn name(&self) -> FrameworkName; }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -120,7 +120,7 @@ Storage names, written as [shared-enums](./shared-enums.md) sets out:
 | `ParamSource` | `path`, `query`, `header`, `cookie`, `body`, `form`, `file` |
 | `FrameworkRole` | `app`, `router`, `middleware`, `exception_handler`, `lifecycle_hook`, `fixture`, `model` |
 | `FrameworkSource` | `declared`, `compose`, `dockerfile`, `entry` |
-| `FrameworkName` | `none` (for `NoFramework`, as the configuration's `framework: none`), `fastapi`, `angular` |
+| `FrameworkName` | `vanilla` (for `vanilla`, as the configuration's `framework: vanilla`), `fastapi`, `angular` |
 
 ### Qualified names
 
@@ -188,7 +188,7 @@ How the type keeps the Type part:
 - `aliases` is keyed by the `Network` node's qualified name: the real name when known, else the stack-local key. The workspace layer fills it ([networks](../workspace-indexing/networks.md)).
 - N12 is kept by the indexer, so no node constructor refuses a name that breaks it. The three routes of the Acme Shop reference graph are named `GET /{invoice_id}`, `POST /` and `POST /entries`, with qualified names `billing.routes.invoices.get_invoice@GET /{invoice_id}`, `billing.routes.invoices.create_invoice@POST /` and `ledger.api.add_entry@POST /entries`. Its three commands are named `ledger-consumer`, `ledger-consumer run` and `ledger-consumer replay`, with qualified names `ledger.consumer@ledger-consumer`, `ledger.consumer@ledger-consumer run` and `ledger.consumer@ledger-consumer replay`.
 - A `Function` with role `Router` is refused with N10. A `Variable` with role `Router` is accepted.
-- `Framework::name` drops the data: `Fastapi { app: Some(..) }.name()` is `FrameworkName::Fastapi`. `NoFramework` is stored as `none`.
+- `Framework::name` drops the data: `Fastapi { app: Some(..) }.name()` is `FrameworkName::Fastapi`. `Vanilla` is stored as `vanilla`.
 
 ## Errors
 

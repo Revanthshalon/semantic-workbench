@@ -45,14 +45,14 @@ projects:
     binaries:                  # optional; hand-written, never detected
       - name: api              # required; unique within the project
         entry: src/billing/main.py    # required; relative to the project; the file must exist
-        framework: fastapi     # optional; python: fastapi | none; typescript: angular | none. Set on a binary only.
+        framework: fastapi     # optional; python: fastapi | vanilla; typescript: angular | vanilla. Set on a binary only.
                                # Default: read from a compose command that runs this binary, else from the
-                               # entry file, else none
+                               # entry file, else vanilla
         app: billing.app:create_app   # optional, fastapi only; the app as module:attribute, as uvicorn writes it.
                                # An app object or a function that returns one. Needed only when neither a
                                # compose command nor the entry file names it, such as an app factory
       - name: worker
-        entry: src/billing/worker.py  # no framework written: read from its files, here none
+        entry: src/billing/worker.py  # no framework written: read from its files, here vanilla
     links:                     # optional; runtime links the code does not reveal, hand-written
       - service: kafka         # the target: exactly one of `service` or `project`. A service is named as in a compose file
         stack: billing-stack   # with `service` only: the Compose name of the target's stack, needed when

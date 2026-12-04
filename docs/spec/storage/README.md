@@ -119,7 +119,7 @@ Every read of a row builds its value through the domain's constructors and `rest
 /// Reads a `framework` column back into a `Framework`. `app` is read only into `Fastapi`.
 fn framework(name: &str, app: Option<&str>) -> Result<Framework, StoreError> {
     match (name, app) {
-        ("none", None) => Ok(Framework::NoFramework),
+        ("vanilla", None) => Ok(Framework::Vanilla),
         ("fastapi", app) => Ok(Framework::Fastapi { app: app.map(QualifiedName::parse).transpose()? }),
         ("angular", None) => Ok(Framework::Angular),
         (other, _) => Err(StoreError::Row { table: "nodes", message: format!("framework {other}") }),
